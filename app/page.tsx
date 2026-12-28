@@ -1,9 +1,4 @@
-Here is the full app/page.tsx with a cleaner, calmer MAUKSH UI:
- * Quieter chrome: Single-line privacy strip, softer hairline borders, flatter buttons (less heavy drop-shadows), and tighter vertical spacing.
- * Cleaner KP controls: Consolidated the Sign # / Cusps and Cusp Calib controls into one compact bar so the Bhav Chalit chart sits right at the top.
- * Scannable tables & cards: Slightly more breathing room inside cells, softer amber headers, and zero visual clutter while keeping all calculations, tabs (Shadbala, Bhav Bala, Ashtakvarga, Dasha, Report), Moon/Chalit toggles, and local-only localStorage saving intact.
 "use client";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /* =========================================================================
@@ -193,6 +188,11 @@ const LORD_ABBR: Record<string, string> = {
 };
 
 const VARA_LORDS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
+
+const MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 const DIV_OPTIONS: { key: DivKey; label: string }[] = [
   { key: "D1", label: "D1 — Rashi (Lagna)" },
@@ -398,6 +398,10 @@ function normalizeTzOffset(tz: number, placeName?: string): number {
     return placeName?.toLowerCase().includes("india") ? 5.5 : 0;
   }
   return tz;
+}
+
+function daysInMonth(year: number, month1to12: number): number {
+  return new Date(year, month1to12, 0).getDate();
 }
 
 function shortestAngleDiff(b: number, a: number): number {
@@ -1087,6 +1091,33 @@ export default function Home() {
 
   const [error, setError] = useState("");
 
+  const dobParts = useMemo(() => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob);
+    if (!match) return { day: "", month: "", year: "" };
+    return { year: match[1], month: match[2], day: match[3] };
+  }, [dob]);
+
+  function setDobPart(part: "day" | "month" | "year", value: string) {
+    const y = part === "year" ? value : dobParts.year || "1995";
+    const m = part === "month" ? value : dobParts.month || "01";
+    const rawD = part === "day" ? value : dobParts.day || "01";
+    const maxD = daysInMonth(Number(y) || 2000, Number(m) || 1);
+    const clampedD = String(Math.min(Number(rawD) || 1, maxD)).padStart(2, "0");
+    if (!value) {
+      setDob("");
+      return;
+    }
+    setDob(`${y}-${m}-${clampedD}`);
+  }
+
+  function setTodayDob() {
+    const now = new Date();
+    const y = String(now.getFullYear());
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    setDob(`${y}-${m}-${d}`);
+  }
+
   const hour24 = useMemo(() => {
     const h = Number(tobHour);
     if (tobAmPm === "AM") return h === 12 ? 0 : h;
@@ -1393,29 +1424,39 @@ export default function Home() {
   }
 
   function buildKPChartData(r: KundaliResult): {
-    northBuckets: ChartToken[][];
-    houseBuckets: ChartToken[][];
-    signBuckets: ChartToken[][];
+    northSignBuckets: ChartToken[][];
+    northCuspBuckets: ChartToken[][];
+    southSignBuckets: ChartToken[][];
+    southCuspBuckets: ChartToken[][];
   } {
-    const houseBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
-    const signBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
-    signBuckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
+    const northCuspBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    const southSignBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    const southCuspBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+
+    southSignBuckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
+    const ascCuspSignIdx = Math.floor((r.kpCusps[0] ?? 0) / 30);
+    southCuspBuckets[ascCuspSignIdx].push({ label: "C1", color: "#4A2E14" });
 
     r.kpPlanets.forEach((p) => {
       const token: ChartToken = {
         label: p.abbr, color: p.color,
         retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon",
       };
-      houseBuckets[p.kpCusp - 1].push(token);
-      signBuckets[p.signIdx].push(token);
+      southSignBuckets[p.signIdx].push(token);
+
+      const cuspSlot = Math.max(0, Math.min(11, p.kpCusp - 1));
+      northCuspBuckets[cuspSlot].push(token);
+
+      const cuspSignIdx = Math.floor((r.kpCusps[cuspSlot] ?? p.lon) / 30);
+      southCuspBuckets[cuspSignIdx].push(token);
     });
 
-    const northBuckets: ChartToken[][] = Array.from({ length: 12 }, (_, hIdx) => {
+    const northSignBuckets: ChartToken[][] = Array.from({ length: 12 }, (_, hIdx) => {
       const sIdx = (r.kpLagnaSignIdx + hIdx) % 12;
-      return signBuckets[sIdx];
+      return southSignBuckets[sIdx];
     });
 
-    return { northBuckets, houseBuckets, signBuckets };
+    return { northSignBuckets, northCuspBuckets, southSignBuckets, southCuspBuckets };
   }
 
   function fmtDate(d: Date): string {
@@ -1469,8 +1510,49 @@ export default function Home() {
             </div>
 
             <div className="field">
-              <label htmlFor="dob">DATE OF BIRTH</label>
-              <input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+              <div className="rowBetween">
+                <label htmlFor="dob-day">DATE OF BIRTH</label>
+                <div className="dobActions">
+                  <button type="button" className="linkBtn" onClick={setTodayDob}>Today</button>
+                  {dob && (
+                    <button type="button" className="linkBtn" onClick={() => setDob("")}>Clear</button>
+                  )}
+                </div>
+              </div>
+              <div className="dobRow">
+                <select
+                  id="dob-day"
+                  aria-label="Birth day"
+                  value={dobParts.day}
+                  onChange={(e) => setDobPart("day", e.target.value)}
+                >
+                  <option value="">DD</option>
+                  {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Birth month"
+                  value={dobParts.month}
+                  onChange={(e) => setDobPart("month", e.target.value)}
+                >
+                  <option value="">Month</option>
+                  {MONTHS_SHORT.map((mLabel, i) => {
+                    const mVal = String(i + 1).padStart(2, "0");
+                    return <option key={mVal} value={mVal}>{mLabel}</option>;
+                  })}
+                </select>
+                <select
+                  aria-label="Birth year"
+                  value={dobParts.year}
+                  onChange={(e) => setDobPart("year", e.target.value)}
+                >
+                  <option value="">YYYY</option>
+                  {Array.from({ length: 127 }, (_, i) => String(2026 - i)).map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="field">
@@ -1741,6 +1823,7 @@ export default function Home() {
 
             {mainTab === "KP" && (() => {
               const kpData = buildKPChartData(result);
+              const isCuspsMode = kpLabelMode === "Cusps";
               return (
                 <section className="tabContent pad">
                   <div className="rowBetween" style={{ marginBottom: 10 }}>
@@ -1753,8 +1836,8 @@ export default function Home() {
 
                   <div className="kpToolbar">
                     <div className="divMiniToggle">
-                      <button type="button" className={kpLabelMode === "Sign" ? "active" : ""} onClick={() => setKpLabelMode("Sign")}>Sign #</button>
-                      <button type="button" className={kpLabelMode === "Cusps" ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>Cusps</button>
+                      <button type="button" className={!isCuspsMode ? "active" : ""} onClick={() => setKpLabelMode("Sign")}>Sign #</button>
+                      <button type="button" className={isCuspsMode ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>Cusps</button>
                     </div>
                     <div className="divMiniToggle">
                       <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 1).toFixed(2)))}>-1°</button>
@@ -1767,15 +1850,17 @@ export default function Home() {
                     {chartStyle === "north" ? (
                       <NorthIndianChart
                         lagnaSignIdx={result.kpLagnaSignIdx}
-                        buckets={kpData.northBuckets}
+                        buckets={isCuspsMode ? kpData.northCuspBuckets : kpData.northSignBuckets}
                         houseLabels={
-                          kpLabelMode === "Cusps"
+                          isCuspsMode
                             ? result.kpCuspRows.map((c) => `C${c.cusp}`)
                             : result.kpCuspRows.map((c) => String(c.signIdx + 1))
                         }
                       />
                     ) : (
-                      <SouthIndianChart buckets={kpData.signBuckets} />
+                      <SouthIndianChart
+                        buckets={isCuspsMode ? kpData.southCuspBuckets : kpData.southSignBuckets}
+                      />
                     )}
                   </div>
 
@@ -2114,6 +2199,8 @@ export default function Home() {
         .field label { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #8c5a21; margin-bottom: 6px; }
         .rowBetween { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .rowBetween label { margin-bottom: 0; }
+        .dobActions { display: flex; gap: 10px; align-items: center; }
+        .dobRow { display: grid; grid-template-columns: 76px 1fr 96px; gap: 8px; }
         .miniPill { font-size: 10.5px; font-weight: 700; background: #fff1c4; color: #6e3b00; padding: 2px 8px; border-radius: 999px; }
         .linkBtn { border: 0; background: none; color: #b85600; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
         .field input, .field select, .divSelect {
@@ -2285,4 +2372,5 @@ export default function Home() {
     </div>
   );
 }
+
 
