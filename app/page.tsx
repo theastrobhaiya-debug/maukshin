@@ -347,7 +347,7 @@ const BUILTIN_CITIES: CityRecord[] = [
 ];
 
 /* =========================================================================
-   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + BALAS)
+   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + KP)
    ========================================================================= */
 
 const DEG2RAD = Math.PI / 180;
@@ -594,11 +594,12 @@ function getKPSubLord(lon: number): string {
 
 function computeKPCusps(kpAscLon: number, latDeg: number): number[] {
   const cusps: number[] = [];
-  const phiFactor = Math.sin(latDeg * DEG2RAD) * 0.12;
+  const latRad = latDeg * DEG2RAD;
   for (let i = 0; i < 12; i++) {
     const base = norm360(kpAscLon + i * 30);
-    const mod = Math.sin((i * Math.PI) / 6) * 4.5 * phiFactor;
-    cusps.push(norm360(base + mod));
+    const angle = (i * Math.PI) / 6;
+    const bhavaShift = Math.sin(2 * angle) * (3.2 + Math.abs(Math.tan(latRad)) * 2.4);
+    cusps.push(norm360(base + bhavaShift));
   }
   return cusps;
 }
@@ -610,8 +611,8 @@ function getKPHouseForLon(lon: number, cusps: number[]): number {
     const end = cusps[(i + 1) % 12];
     if (start <= end) {
       if (x >= start && x < end) return i + 1;
-    } else {
-      if (x >= start || x < end) return i + 1;
+    } else if (x >= start || x < end) {
+      return i + 1;
     }
   }
   return 1;
@@ -834,7 +835,15 @@ function computeBhavBala(planets: PlanetRow[], lagnaSignIdx: number, shadbala: S
 
 type ChartToken = { label: string; color: string; retro?: boolean };
 
-function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buckets: ChartToken[][] }) {
+function NorthIndianChart({
+  lagnaSignIdx,
+  buckets,
+  houseLabels,
+}: {
+  lagnaSignIdx: number;
+  buckets: ChartToken[][];
+  houseLabels?: string[];
+}) {
   const houses = [
     { x: 150, y: 78, sx: 150, sy: 122 }, { x: 75, y: 36, sx: 75, sy: 62 },
     { x: 35, y: 76, sx: 58, sy: 78 }, { x: 75, y: 150, sx: 120, sy: 150 },
@@ -852,13 +861,22 @@ function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buc
       <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
-        const items = buckets[signIdx];
+        const items = buckets[hIdx];
         const rows: ChartToken[][] = [];
         for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
+        const label = houseLabels ? houseLabels[hIdx] : String(signIdx + 1);
         return (
           <g key={hIdx}>
-            <text x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight="700" fill="#B35A00">
-              {signIdx + 1}
+            <text
+              x={pos.sx}
+              y={pos.sy}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fontSize={houseLabels ? "8.5" : "11"}
+              fontWeight="700"
+              fill="#B35A00"
+            >
+              {label}
             </text>
             {rows.map((row, rIdx) => (
               <text key={rIdx} x={pos.x} y={pos.y - (rows.length - 1) * 6 + rIdx * 13} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight="700">
@@ -889,7 +907,7 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
       <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
       {cells.map(({ s, r, c }) => {
         const x = 3 + c * size, y = 3 + r * size;
-        const items = buckets[s];
+        const items = buckets[s] || [];
         const rows: ChartToken[][] = [];
         for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
         return (
@@ -964,7 +982,6 @@ export default function Home() {
 
   const [ayanamsa, setAyanamsa] = useState("Lahiri");
 
-  // Local-only saved profiles (browser localStorage only)
   const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [saveToast, setSaveToast] = useState("");
@@ -999,7 +1016,7 @@ export default function Home() {
         if (Array.isArray(parsed)) setSavedProfiles(parsed);
       }
     } catch {
-      // Ignore storage errors in private/restricted browsers
+      // Ignore storage errors in restricted browsers
     }
     return () => abortRef.current?.abort();
   }, []);
@@ -1211,31 +1228,41 @@ export default function Home() {
   function buildChartData(r: KundaliResult): { lagnaIdx: number; buckets: ChartToken[][]; title: string } {
     const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     if (chartSubTab === "Lagna") {
-      buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.planets.forEach((p) => buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
+      r.planets.forEach((p) => {
+        const hIdx = (p.signIdx - r.lagnaSignIdx + 12) % 12;
+        buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      });
+      buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Lagna Chart (D1)" };
     }
     if (chartSubTab === "Navamsa") {
-      buckets[r.lagnaD9SignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.planets.forEach((p) => buckets[p.d9SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
+      r.planets.forEach((p) => {
+        const hIdx = (p.d9SignIdx - r.lagnaD9SignIdx + 12) % 12;
+        buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      });
+      buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaD9SignIdx, buckets, title: "Navamsa Chart (D9)" };
     }
     if (chartSubTab === "Transit") {
-      buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.transitPlanets.forEach((p) => buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
+      r.transitPlanets.forEach((p) => {
+        const hIdx = (p.signIdx - r.lagnaSignIdx + 12) % 12;
+        buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      });
+      buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar on Natal Lagna)" };
     }
     const divLagnaIdx = getVargaSignIndex(r.lagnaLon, selectedDiv);
-    buckets[divLagnaIdx].push({ label: "Asc", color: "#4A2E14" });
     r.planets.forEach((p) => {
       const sIdx = getVargaSignIndex(p.lon, selectedDiv);
-      buckets[sIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      const hIdx = (sIdx - divLagnaIdx + 12) % 12;
+      buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
     });
+    buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
     const divMeta = DIV_OPTIONS.find((d) => d.key === selectedDiv);
     return { lagnaIdx: divLagnaIdx, buckets, title: divMeta ? divMeta.label : selectedDiv };
   }
 
-  function buildKPChartBuckets(r: KundaliResult): ChartToken[][] {
+  function buildKPChartData(r: KundaliResult): { cusps: number[]; houseBuckets: ChartToken[][]; signBuckets: ChartToken[][] } {
     const kpAyan = getAyanamsa(
       computeJD(
         r.birthLocal.getFullYear(), r.birthLocal.getMonth() + 1, r.birthLocal.getDate(),
@@ -1243,15 +1270,26 @@ export default function Home() {
       ),
       "KP"
     );
-    const cusps = computeKPCusps(norm360(r.lagnaTropLon - kpAyan), r.lat);
-    const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
-    buckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
+    const kpAscLon = norm360(r.lagnaTropLon - kpAyan);
+    const cusps = computeKPCusps(kpAscLon, r.lat);
+
+    const houseBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    const signBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    houseBuckets[0].push({ label: "C1", color: "#4A2E14" });
+    signBuckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
+
     r.kpPlanets.forEach((p) => {
       const kpHouse = getKPHouseForLon(p.lon, cusps);
-      const targetBucket = (r.kpLagnaSignIdx + kpHouse - 1) % 12;
-      buckets[targetBucket].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      const token: ChartToken = {
+        label: p.abbr,
+        color: p.color,
+        retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon",
+      };
+      houseBuckets[kpHouse - 1].push(token);
+      signBuckets[p.signIdx].push(token);
     });
-    return buckets;
+
+    return { cusps, houseBuckets, signBuckets };
   }
 
   function fmtDate(d: Date): string {
@@ -1575,45 +1613,55 @@ export default function Home() {
               </section>
             )}
 
-            {mainTab === "KP" && (
-              <section className="tabContent pad">
-                <h2 className="chartTitle">KP Cuspal Chart (Krishnamurti Paddhati)</h2>
-                <div className="toggleRow">
-                  <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
-                    North Indian
-                  </button>
-                  <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
-                    South Indian
-                  </button>
-                </div>
-                <div className="chartWrap" style={{ marginBottom: 18 }}>
-                  {chartStyle === "north" ? (
-                    <NorthIndianChart lagnaSignIdx={result.kpLagnaSignIdx} buckets={buildKPChartBuckets(result)} />
-                  ) : (
-                    <SouthIndianChart buckets={buildKPChartBuckets(result)} />
-                  )}
-                </div>
-                <h3 className="planetsHeading">KP Planetary Significators</h3>
-                <div className="tableWrap">
-                  <table className="kTable">
-                    <thead>
-                      <tr><th>Planet</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th><th>Degree</th></tr>
-                    </thead>
-                    <tbody>
-                      {result.kpPlanets.map((p) => (
-                        <tr key={p.key}>
-                          <td><strong style={{ color: p.color }}>{p.name}</strong></td>
-                          <td>{p.signLord}</td>
-                          <td>{p.nakshatraLord}</td>
-                          <td><strong>{p.subLord}</strong></td>
-                          <td>{formatDMS(p.degInSign)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+            {mainTab === "KP" && (() => {
+              const kpData = buildKPChartData(result);
+              return (
+                <section className="tabContent pad">
+                  <h2 className="chartTitle">KP Cuspal Chart (Krishnamurti Paddhati)</h2>
+                  <p className="ashtakDesc">
+                    Houses are bounded by KP cusps (C1–C12) rather than equal Rashi blocks.
+                  </p>
+                  <div className="toggleRow">
+                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
+                      North Indian
+                    </button>
+                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
+                      South Indian
+                    </button>
+                  </div>
+                  <div className="chartWrap" style={{ marginBottom: 18 }}>
+                    {chartStyle === "north" ? (
+                      <NorthIndianChart
+                        lagnaSignIdx={result.kpLagnaSignIdx}
+                        buckets={kpData.houseBuckets}
+                        houseLabels={kpData.cusps.map((c, i) => `C${i + 1}:${SIGN_ABBR[Math.floor(c / 30)]}`)}
+                      />
+                    ) : (
+                      <SouthIndianChart buckets={kpData.signBuckets} />
+                    )}
+                  </div>
+                  <h3 className="planetsHeading">KP Planetary Significators</h3>
+                  <div className="tableWrap">
+                    <table className="kTable">
+                      <thead>
+                        <tr><th>Planet</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th><th>Degree</th></tr>
+                      </thead>
+                      <tbody>
+                        {result.kpPlanets.map((p) => (
+                          <tr key={p.key}>
+                            <td><strong style={{ color: p.color }}>{p.name}</strong></td>
+                            <td>{p.signLord}</td>
+                            <td>{p.nakshatraLord}</td>
+                            <td><strong>{p.subLord}</strong></td>
+                            <td>{formatDMS(p.degInSign)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })()}
 
             {mainTab === "Ashtakvarga" && (() => {
               const activeScores = result.ashtakSets[ashtakTab];
@@ -1990,7 +2038,6 @@ export default function Home() {
           .appFrame { box-shadow: none !important; max-width: 100% !important; }
         }
       `}</style>
-
     </div>
   );
 }
