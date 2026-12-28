@@ -79,6 +79,11 @@ export default function Header() {
             Horoscope
           </Link>
 
+  <Link href="/kundali-matching" onClick={closeMenu}>
+            Kundali Matching
+          </Link>
+
+
   <Link href="/daily-energy" onClick={closeMenu}>
             Daily Energy Check
           </Link>
