@@ -15,7 +15,8 @@ type MainTab =
   | "Bhav Bala"
   | "Dasha"
   | "Report";
-type ChartSubTab = "Lagna" | "Navamsa" | "Transit" | "Divisional";
+type ChartSubTab = "Lagna" | "Moon" | "Navamsa" | "Transit" | "Divisional";
+type LagnaMode = "Lagna" | "Chalit";
 type PlanetView = "Sign" | "Nakshatra";
 type AshtakKey =
   | "Sav"
@@ -65,10 +66,12 @@ type PlanetRow = {
   signIdx: number;
   signName: string;
   signLord: string;
+  signLordAbbr: string;
   degInSign: number;
   nakshatraIdx: number;
   nakshatraName: string;
   nakshatraLord: string;
+  nakshatraLordAbbr: string;
   pada: number;
   d9SignIdx: number;
   d9SignName: string;
@@ -76,7 +79,26 @@ type PlanetRow = {
   isRetro: boolean;
   dignity: string;
   house: number;
+  chalitHouse: number;
+  kpCusp: number;
   subLord: string;
+  subLordAbbr: string;
+};
+
+type CuspRow = {
+  cusp: number;
+  degree: number;
+  signIdx: number;
+  signName: string;
+  signLordAbbr: string;
+  starLordAbbr: string;
+  subLordAbbr: string;
+};
+
+type RulingPlanetsInfo = {
+  mo: { signLord: string; starLord: string; subLord: string };
+  asc: { signLord: string; starLord: string; subLord: string };
+  dayLord: string;
 };
 
 type ShadbalaRow = {
@@ -134,6 +156,7 @@ type KundaliResult = {
   lagnaD9SignIdx: number;
   lagnaD9SignName: string;
   moonLon: number;
+  moonSignIdx: number;
   moonNakshatra: string;
   moonPada: number;
   birthLocal: Date;
@@ -145,7 +168,9 @@ type KundaliResult = {
   kpLagnaSignIdx: number;
   kpAscLon: number;
   kpCusps: number[];
+  kpCuspRows: CuspRow[];
   kpPlanets: PlanetRow[];
+  rulingPlanets: RulingPlanetsInfo;
   transitPlanets: PlanetRow[];
   dashas: DashaNode[];
   ashtakSets: Record<AshtakKey, number[]>;
@@ -154,6 +179,18 @@ type KundaliResult = {
 };
 
 const LOCAL_STORAGE_KEY = "mauksh_kundali_saved_v1";
+
+const LORD_ABBR: Record<string, string> = {
+  Sun: "Su",
+  Moon: "Mo",
+  Mars: "Ma",
+  Mercury: "Me",
+  Jupiter: "Ju",
+  Venus: "Ve",
+  Saturn: "Sa",
+  Rahu: "Ra",
+  Ketu: "Ke",
+};
 
 const DIV_OPTIONS: { key: DivKey; label: string }[] = [
   { key: "D1", label: "D1 — Rashi (Lagna)" },
@@ -438,25 +475,35 @@ function getAscendantTropical(jd: number, latDeg: number, lngDeg: number): numbe
 function getMCTropical(jd: number, lngDeg: number): number {
   const lst = getLST(jd, lngDeg) * DEG2RAD;
   const eps = getObliquity(jd) * DEG2RAD;
-  return norm360(Math.atan2(Math.tan(lst), Math.cos(eps)) * RAD2DEG);
+  return norm360(Math.atan2(Math.sin(lst), Math.cos(lst) * Math.cos(eps)) * RAD2DEG);
 }
 
-/* Browser-side Placidus semi-arc cusp solver (no server required) */
-function solvePlacidusCusp(ramcDeg: number, latDeg: number, epsDeg: number, frac: number, isNight: boolean): number {
+function raToTropicalLon(raDeg: number, epsDeg: number): number {
+  const ra = norm360(raDeg) * DEG2RAD;
+  const eps = epsDeg * DEG2RAD;
+  return norm360(Math.atan2(Math.sin(ra) * Math.cos(eps), Math.cos(ra)) * RAD2DEG);
+}
+
+function solvePlacidusCusp(
+  ramcDeg: number, latDeg: number, epsDeg: number, frac: number, isNight: boolean
+): number {
   const phi = latDeg * DEG2RAD;
   const eps = epsDeg * DEG2RAD;
   let lon = norm360(ramcDeg + frac * 90);
-  for (let i = 0; i < 8; i++) {
-    const lonRad = lon * DEG2RAD;
-    const decl = Math.asin(Math.sin(eps) * Math.sin(lonRad));
-    const tanProd = Math.tan(phi) * Math.tan(decl);
-    const clamped = Math.max(-0.999, Math.min(0.999, tanProd));
-    const ad = Math.acos(clamped) * RAD2DEG;
+  for (let i = 0; i < 16; i++) {
+    const decl = Math.asin(Math.max(-1, Math.min(1, Math.sin(eps) * Math.sin(lon * DEG2RAD))));
+    const tanProd = Math.max(-0.995, Math.min(0.995, Math.tan(phi) * Math.tan(decl)));
+    const ad = Math.acos(tanProd) * RAD2DEG;
     const dsa = isNight ? 180 - ad : ad;
     const targetRa = isNight
       ? norm360(ramcDeg + 180 - (1 - frac) * dsa)
       : norm360(ramcDeg + frac * dsa);
-    lon = norm360(Math.atan2(Math.sin(targetRa * DEG2RAD) * Math.cos(eps), Math.cos(targetRa * DEG2RAD)) * RAD2DEG);
+    const nextLon = raToTropicalLon(targetRa, epsDeg);
+    if (Math.abs(shortestAngleDiff(nextLon, lon)) < 1e-5) {
+      lon = nextLon;
+      break;
+    }
+    lon = nextLon;
   }
   return lon;
 }
@@ -466,20 +513,21 @@ function computeKPCuspsSidereal(jd: number, latDeg: number, lngDeg: number, ayan
   const eps = getObliquity(jd);
   const asc = norm360(getAscendantTropical(jd, latDeg, lngDeg) - ayanDeg);
   const mc = norm360(getMCTropical(jd, lngDeg) - ayanDeg);
-  const ic = norm360(mc + 180);
   const desc = norm360(asc + 180);
+  const ic = norm360(mc + 180);
 
   const c11 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, false) - ayanDeg);
   const c12 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, false) - ayanDeg);
   const c2 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, true) - ayanDeg);
   const c3 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, true) - ayanDeg);
 
-  const c5 = norm360(c11 + 180);
-  const c6 = norm360(c12 + 180);
-  const c8 = norm360(c2 + 180);
-  const c9 = norm360(c3 + 180);
-
-  return [asc, c2, c3, ic, c5, c6, desc, c8, c9, mc, c11, c12];
+  return [
+    asc, c2, c3, ic,
+    norm360(c11 + 180), norm360(c12 + 180),
+    desc,
+    norm360(c2 + 180), norm360(c3 + 180),
+    mc, c11, c12,
+  ];
 }
 
 function getKPHouseForLon(lon: number, cusps: number[]): number {
@@ -641,14 +689,15 @@ function getVargaSignIndex(lon: number, div: DivKey): number {
 
 function getKPSubLord(lon: number): string {
   const nakSpan = 360 / 27;
-  const nakIdx = Math.floor(lon / nakSpan);
-  const fracInNak = (lon % nakSpan) / nakSpan;
+  const normLon = norm360(lon);
+  const nakIdx = Math.floor(normLon / nakSpan);
+  const fracInNak = (normLon % nakSpan) / nakSpan;
   const startIdx = nakIdx % 9;
   let acc = 0;
   for (let i = 0; i < 9; i++) {
     const idx = (startIdx + i) % 9;
     acc += DASHA_YEARS[idx] / 120;
-    if (fracInNak <= acc) return DASHA_LORDS[idx];
+    if (fracInNak < acc - 1e-12 || i === 8) return DASHA_LORDS[idx];
   }
   return DASHA_LORDS[startIdx];
 }
@@ -668,7 +717,12 @@ function formatDMS(deg: number): string {
   return `${d}°${String(m).padStart(2, "0")}'${String(s === 60 ? 0 : s).padStart(2, "0")}"`;
 }
 
-function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: number): PlanetRow[] {
+function computePlanetsForJD(
+  jd: number,
+  ayanSystem: string,
+  lagnaSignIdx: number,
+  kpCusps?: number[]
+): PlanetRow[] {
   const ayan = getAyanamsa(jd, ayanSystem);
   const dt = 0.05;
   const tropNow = getTropicalLongitudes(jd);
@@ -700,18 +754,25 @@ function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: numbe
     const signIdx = Math.floor(lon / 30);
     const nakSpan = 360 / 27;
     const nakshatraIdx = Math.floor(lon / nakSpan);
+    const nakshatraLord = DASHA_LORDS[nakshatraIdx % 9];
+    const subLord = getKPSubLord(lon);
     const pada = Math.floor((lon % nakSpan) / (nakSpan / 4)) + 1;
     const d9SignIdx = getVargaSignIndex(lon, "D9");
+    const kpCusp = kpCusps ? getKPHouseForLon(lon, kpCusps) : ((signIdx - lagnaSignIdx + 12) % 12) + 1;
 
     return {
       key: name, name, abbr, color: PLANET_COLORS[name] || "#4A2E14",
-      lon, signIdx, signName: SIGNS[signIdx], signLord: SIGN_LORDS[signIdx],
+      lon, signIdx, signName: SIGNS[signIdx],
+      signLord: SIGN_LORDS[signIdx], signLordAbbr: LORD_ABBR[SIGN_LORDS[signIdx]],
       degInSign: lon % 30, nakshatraIdx, nakshatraName: NAKSHATRAS[nakshatraIdx],
-      nakshatraLord: DASHA_LORDS[nakshatraIdx % 9], pada,
-      d9SignIdx, d9SignName: SIGNS[d9SignIdx], speed, isRetro,
+      nakshatraLord, nakshatraLordAbbr: LORD_ABBR[nakshatraLord],
+      pada, d9SignIdx, d9SignName: SIGNS[d9SignIdx], speed, isRetro,
       dignity: getDignity(name, signIdx),
       house: ((signIdx - lagnaSignIdx + 12) % 12) + 1,
-      subLord: getKPSubLord(lon),
+      chalitHouse: kpCusp,
+      kpCusp,
+      subLord,
+      subLordAbbr: LORD_ABBR[subLord],
     };
   });
 }
@@ -903,13 +964,8 @@ function NorthIndianChart({
         return (
           <g key={hIdx}>
             <text
-              x={pos.sx}
-              y={pos.sy}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fontSize={houseLabels ? "9.5" : "11"}
-              fontWeight="700"
-              fill="#B35A00"
+              x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="middle"
+              fontSize={houseLabels ? "9.5" : "11"} fontWeight="700" fill="#B35A00"
             >
               {label}
             </text>
@@ -1024,6 +1080,7 @@ export default function Home() {
   const [result, setResult] = useState<KundaliResult | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>("Charts");
   const [chartSubTab, setChartSubTab] = useState<ChartSubTab>("Lagna");
+  const [lagnaMode, setLagnaMode] = useState<LagnaMode>("Lagna");
   const [chartStyle, setChartStyle] = useState<"north" | "south">("north");
   const [planetView, setPlanetView] = useState<PlanetView>("Sign");
   const [selectedDiv, setSelectedDiv] = useState<DivKey>("D9");
@@ -1052,7 +1109,7 @@ export default function Home() {
         if (Array.isArray(parsed)) setSavedProfiles(parsed);
       }
     } catch {
-      // Ignore storage errors in restricted browsers
+      // Ignore storage errors
     }
     return () => abortRef.current?.abort();
   }, []);
@@ -1161,9 +1218,7 @@ export default function Home() {
 
   function applyPlace(c: CityRecord) {
     setPlaceQuery(c.country ? `${c.name}, ${c.country}` : c.name);
-    setSelectedLat(c.lat);
-    setSelectedLng(c.lng);
-    setSelectedTz(c.tz);
+    setSelectedLat(c.lat); setSelectedLng(c.lng); setSelectedTz(c.tz);
     setDropdownOpen(false);
   }
 
@@ -1185,13 +1240,13 @@ export default function Home() {
       const lagnaSignIdx = Math.floor(lagnaLon / 30);
       const lagnaD9SignIdx = getVargaSignIndex(lagnaLon, "D9");
 
-      const planets = computePlanetsForJD(jd, ayanamsa, lagnaSignIdx);
-
       const kpAyan = getAyanamsa(jd, "KP");
       const kpAscLon = norm360(lagnaTropLon - kpAyan);
       const kpLagnaSignIdx = Math.floor(kpAscLon / 30);
       const kpCusps = computeKPCuspsSidereal(jd, selectedLat, selectedLng, kpAyan);
-      const kpPlanets = computePlanetsForJD(jd, "KP", kpLagnaSignIdx);
+
+      const planets = computePlanetsForJD(jd, ayanamsa, lagnaSignIdx, kpCusps);
+      const kpPlanets = computePlanetsForJD(jd, "KP", kpLagnaSignIdx, kpCusps);
 
       const sun = planets[0];
       const moon = planets[1];
@@ -1209,10 +1264,46 @@ export default function Home() {
         now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
         now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds(), 0
       );
-      const transitPlanets = computePlanetsForJD(nowJD, ayanamsa, lagnaSignIdx);
+      const transitPlanets = computePlanetsForJD(nowJD, ayanamsa, lagnaSignIdx, kpCusps);
 
       const shadbala = computeShadbala(planets, hour24);
       const bhavBala = computeBhavBala(planets, lagnaSignIdx, shadbala);
+
+      const kpCuspRows: CuspRow[] = kpCusps.map((deg, i) => {
+        const sIdx = Math.floor(deg / 30);
+        const nakIdx = Math.floor(deg / (360 / 27));
+        const starLord = DASHA_LORDS[nakIdx % 9];
+        const subLord = getKPSubLord(deg);
+        return {
+          cusp: i + 1,
+          degree: Number(deg.toFixed(2)),
+          signIdx: sIdx,
+          signName: SIGNS[sIdx],
+          signLordAbbr: LORD_ABBR[SIGN_LORDS[sIdx]],
+          starLordAbbr: LORD_ABBR[starLord],
+          subLordAbbr: LORD_ABBR[subLord],
+        };
+      });
+
+      const ascKp = kpPlanets[0]; // Sun used only for fallback; compute Asc KP lords cleanly
+      const ascNakIdx = Math.floor(kpAscLon / (360 / 27));
+      const ascSub = getKPSubLord(kpAscLon);
+      const dayLord = SIGN_LORDS[birthLocal.getDay()];
+      void ascKp;
+
+      const rulingPlanets: RulingPlanetsInfo = {
+        mo: {
+          signLord: moon.signLord,
+          starLord: moon.nakshatraLord,
+          subLord: moon.subLord,
+        },
+        asc: {
+          signLord: SIGN_LORDS[kpLagnaSignIdx],
+          starLord: DASHA_LORDS[ascNakIdx % 9],
+          subLord: ascSub,
+        },
+        dayLord,
+      };
 
       setResult({
         name: name.trim(),
@@ -1225,10 +1316,12 @@ export default function Home() {
         lagnaTropLon, lagnaLon, lagnaSignIdx, lagnaSignName: SIGNS[lagnaSignIdx],
         lagnaSignLord: SIGN_LORDS[lagnaSignIdx], lagnaDegInSign: lagnaLon % 30,
         lagnaD9SignIdx, lagnaD9SignName: SIGNS[lagnaD9SignIdx],
-        moonLon: moon.lon, moonNakshatra: moon.nakshatraName, moonPada: moon.pada,
+        moonLon: moon.lon, moonSignIdx: moon.signIdx,
+        moonNakshatra: moon.nakshatraName, moonPada: moon.pada,
         birthLocal, vara: VARAS[birthLocal.getDay()],
         tithi: TITHIS[tithiIdx] || TITHIS[0], yoga: YOGAS[yogaIdx] || YOGAS[0], karana,
-        planets, kpLagnaSignIdx, kpAscLon, kpCusps, kpPlanets, transitPlanets, dashas,
+        planets, kpLagnaSignIdx, kpAscLon, kpCusps, kpCuspRows, kpPlanets, rulingPlanets,
+        transitPlanets, dashas,
         ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
         shadbala, bhavBala,
       });
@@ -1237,6 +1330,7 @@ export default function Home() {
       setSelPD(null);
       setMainTab("Charts");
       setChartSubTab("Lagna");
+      setLagnaMode("Lagna");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not calculate Kundli.");
     }
@@ -1252,7 +1346,18 @@ export default function Home() {
 
   function buildChartData(r: KundaliResult): { lagnaIdx: number; buckets: ChartToken[][]; title: string } {
     const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+
     if (chartSubTab === "Lagna") {
+      if (lagnaMode === "Chalit") {
+        r.kpPlanets.forEach((p) => {
+          buckets[p.chalitHouse - 1].push({
+            label: p.abbr, color: p.color,
+            retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon",
+          });
+        });
+        buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
+        return { lagnaIdx: r.kpLagnaSignIdx, buckets, title: "Bhav Chalit Chart (Lagna)" };
+      }
       r.planets.forEach((p) => {
         const hIdx = (p.signIdx - r.lagnaSignIdx + 12) % 12;
         buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
@@ -1260,6 +1365,16 @@ export default function Home() {
       buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Lagna Chart (D1)" };
     }
+
+    if (chartSubTab === "Moon") {
+      r.planets.forEach((p) => {
+        const hIdx = (p.signIdx - r.moonSignIdx + 12) % 12;
+        buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+      });
+      buckets[0].unshift({ label: "Mo", color: "#3D4F63" });
+      return { lagnaIdx: r.moonSignIdx, buckets, title: "Moon Chart (Chandra Kundli)" };
+    }
+
     if (chartSubTab === "Navamsa") {
       r.planets.forEach((p) => {
         const hIdx = (p.d9SignIdx - r.lagnaD9SignIdx + 12) % 12;
@@ -1268,6 +1383,7 @@ export default function Home() {
       buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaD9SignIdx, buckets, title: "Navamsa Chart (D9)" };
     }
+
     if (chartSubTab === "Transit") {
       r.transitPlanets.forEach((p) => {
         const hIdx = (p.signIdx - r.lagnaSignIdx + 12) % 12;
@@ -1276,6 +1392,7 @@ export default function Home() {
       buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar on Natal Lagna)" };
     }
+
     const divLagnaIdx = getVargaSignIndex(r.lagnaLon, selectedDiv);
     r.planets.forEach((p) => {
       const sIdx = getVargaSignIndex(p.lon, selectedDiv);
@@ -1287,23 +1404,22 @@ export default function Home() {
     return { lagnaIdx: divLagnaIdx, buckets, title: divMeta ? divMeta.label : selectedDiv };
   }
 
-  function buildKPChartData(r: KundaliResult): { cusps: number[]; houseBuckets: ChartToken[][]; signBuckets: ChartToken[][] } {
+  function buildKPChartData(r: KundaliResult): { houseBuckets: ChartToken[][]; signBuckets: ChartToken[][] } {
     const houseBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     const signBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     signBuckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
 
     r.kpPlanets.forEach((p) => {
-      const kpHouse = getKPHouseForLon(p.lon, r.kpCusps);
       const token: ChartToken = {
         label: p.abbr,
         color: p.color,
         retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon",
       };
-      houseBuckets[kpHouse - 1].push(token);
+      houseBuckets[p.kpCusp - 1].push(token);
       signBuckets[p.signIdx].push(token);
     });
 
-    return { cusps: r.kpCusps, houseBuckets, signBuckets };
+    return { houseBuckets, signBuckets };
   }
 
   function fmtDate(d: Date): string {
@@ -1507,12 +1623,31 @@ export default function Home() {
               return (
                 <section className="tabContent">
                   <div className="subTabs">
-                    {(["Lagna", "Navamsa", "Transit", "Divisional"] as ChartSubTab[]).map((st) => (
+                    {(["Lagna", "Moon", "Navamsa", "Transit", "Divisional"] as ChartSubTab[]).map((st) => (
                       <button key={st} type="button" className={chartSubTab === st ? "subActive" : ""} onClick={() => setChartSubTab(st)}>
                         {st}
                       </button>
                     ))}
                   </div>
+
+                  {chartSubTab === "Lagna" && (
+                    <div className="modeToggleBar">
+                      <button
+                        type="button"
+                        className={lagnaMode === "Lagna" ? "modeActive" : "modeBtn"}
+                        onClick={() => setLagnaMode("Lagna")}
+                      >
+                        Lagna Chart
+                      </button>
+                      <button
+                        type="button"
+                        className={lagnaMode === "Chalit" ? "modeActive" : "modeBtn"}
+                        onClick={() => setLagnaMode("Chalit")}
+                      >
+                        Chalit Chart
+                      </button>
+                    </div>
+                  )}
 
                   {chartSubTab === "Divisional" && (
                     <div className="divSelectorWrap">
@@ -1539,7 +1674,15 @@ export default function Home() {
 
                   <div className="chartWrap">
                     {chartStyle === "north" ? (
-                      <NorthIndianChart lagnaSignIdx={chartData.lagnaIdx} buckets={chartData.buckets} />
+                      <NorthIndianChart
+                        lagnaSignIdx={chartData.lagnaIdx}
+                        buckets={chartData.buckets}
+                        houseLabels={
+                          chartSubTab === "Lagna" && lagnaMode === "Chalit"
+                            ? Array.from({ length: 12 }, (_, i) => `H${i + 1}`)
+                            : undefined
+                        }
+                      />
                     ) : (
                       <SouthIndianChart buckets={chartData.buckets} />
                     )}
@@ -1585,7 +1728,7 @@ export default function Home() {
                                 <td>{p.signName}</td>
                                 <td>{p.signLord}</td>
                                 <td>{formatDMS(p.degInSign)}</td>
-                                <td>{p.house}</td>
+                                <td>{chartSubTab === "Lagna" && lagnaMode === "Chalit" ? p.chalitHouse : p.house}</td>
                               </tr>
                             ) : (
                               <tr key={p.key}>
@@ -1627,14 +1770,13 @@ export default function Home() {
               </section>
             )}
 
+            {/* ================= KP TAB (NO PLANET DEGREE BLOCK; MATCHES REFERENCE) ================= */}
             {mainTab === "KP" && (() => {
               const kpData = buildKPChartData(result);
               return (
                 <section className="tabContent pad">
-                  <h2 className="chartTitle">KP Cuspal Chart (Placidus Browser Solver)</h2>
-                  <p className="ashtakDesc">
-                    Houses are bounded by browser-computed Placidus KP cusps (C1–C12) rather than equal Rashi blocks.
-                  </p>
+                  <h2 className="chartTitle">Bhav Chalit Chart</h2>
+
                   <div className="toggleRow">
                     <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
                       North Indian
@@ -1643,31 +1785,99 @@ export default function Home() {
                       South Indian
                     </button>
                   </div>
+
                   <div className="chartWrap" style={{ marginBottom: 18 }}>
                     {chartStyle === "north" ? (
                       <NorthIndianChart
                         lagnaSignIdx={result.kpLagnaSignIdx}
                         buckets={kpData.houseBuckets}
-                        houseLabels={kpData.cusps.map((_, i) => `C${i + 1}`)}
+                        houseLabels={Array.from({ length: 12 }, (_, i) => `C${i + 1}`)}
                       />
                     ) : (
                       <SouthIndianChart buckets={kpData.signBuckets} />
                     )}
                   </div>
-                  <h3 className="planetsHeading">KP Planetary Significators</h3>
-                  <div className="tableWrap">
+
+                  <h3 className="planetsHeading">Ruling Planets</h3>
+                  <div className="tableWrap" style={{ marginBottom: 18 }}>
                     <table className="kTable">
                       <thead>
-                        <tr><th>Planet</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th><th>Degree</th></tr>
+                        <tr><th>--</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><strong>MO</strong></td>
+                          <td>{result.rulingPlanets.mo.signLord}</td>
+                          <td>{result.rulingPlanets.mo.starLord}</td>
+                          <td>{result.rulingPlanets.mo.subLord}</td>
+                        </tr>
+                        <tr>
+                          <td><strong>ASC</strong></td>
+                          <td>{result.rulingPlanets.asc.signLord}</td>
+                          <td>{result.rulingPlanets.asc.starLord}</td>
+                          <td>{result.rulingPlanets.asc.subLord}</td>
+                        </tr>
+                        <tr>
+                          <td><strong>Day Lord</strong></td>
+                          <td colSpan={3}><strong>{result.rulingPlanets.dayLord}</strong></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <h3 className="planetsHeading">Planets</h3>
+                  <div className="tableWrap" style={{ marginBottom: 18 }}>
+                    <table className="kTable">
+                      <thead>
+                        <tr>
+                          <th>Planet</th>
+                          <th>Cusp</th>
+                          <th>Sign</th>
+                          <th>Sign Lord</th>
+                          <th>Star Lord</th>
+                          <th>Sub Lord</th>
+                        </tr>
                       </thead>
                       <tbody>
                         {result.kpPlanets.map((p) => (
                           <tr key={p.key}>
-                            <td><strong style={{ color: p.color }}>{p.name}</strong></td>
-                            <td>{p.signLord}</td>
-                            <td>{p.nakshatraLord}</td>
-                            <td><strong>{p.subLord}</strong></td>
-                            <td>{formatDMS(p.degInSign)}</td>
+                            <td>
+                              <strong style={{ color: p.color }}>{p.name.toUpperCase()}</strong>
+                              {p.isRetro && p.name !== "Sun" && p.name !== "Moon" && <span className="rDot">®</span>}
+                            </td>
+                            <td>{p.kpCusp}</td>
+                            <td>{p.signName}</td>
+                            <td>{p.signLordAbbr}</td>
+                            <td>{p.nakshatraLordAbbr}</td>
+                            <td>{p.subLordAbbr}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <h3 className="planetsHeading">Cusps</h3>
+                  <div className="tableWrap">
+                    <table className="kTable">
+                      <thead>
+                        <tr>
+                          <th>Cusps</th>
+                          <th>Degree</th>
+                          <th>Sign</th>
+                          <th>Sign Lord</th>
+                          <th>Star Lord</th>
+                          <th>Sub Lord</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {result.kpCuspRows.map((c) => (
+                          <tr key={c.cusp}>
+                            <td>{c.cusp}</td>
+                            <td>{c.degree.toFixed(2)}</td>
+                            <td>{c.signName}</td>
+                            <td>{c.signLordAbbr}</td>
+                            <td>{c.starLordAbbr}</td>
+                            <td>{c.subLordAbbr}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2024,9 +2234,20 @@ export default function Home() {
         .subTabs { display: flex; border-bottom: 1px solid #f2d593; margin-top: 12px; }
         .subTabs button {
           flex: 1; padding: 12px 4px; border: 0; border-bottom: 2.5px solid transparent;
-          background: transparent; color: #8c5200; font-size: 14px; font-weight: 600; cursor: pointer;
+          background: transparent; color: #8c5200; font-size: 13.5px; font-weight: 600; cursor: pointer;
         }
         .subActive { color: #3d2208 !important; border-bottom-color: #ff8800 !important; font-weight: 800 !important; }
+
+        .modeToggleBar {
+          display: flex; gap: 8px; padding: 12px 14px 0;
+        }
+        .modeBtn, .modeActive {
+          flex: 1; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+          border: 1px solid #e8b84b;
+        }
+        .modeBtn { background: #fffdf6; color: #6e3b00; }
+        .modeActive { background: #ffe9ad; color: #3d2208; border-color: #ff9900; }
+
         .divSelectorWrap { padding: 12px 14px 0; }
         .divMiniToggle { display: flex; gap: 6px; }
         .divMiniToggle button {
@@ -2046,7 +2267,8 @@ export default function Home() {
         .chartSvg { width: 100%; height: auto; display: block; }
 
         .planetsSection { padding: 20px 14px 0; }
-        .planetsHeading { margin: 0 0 10px; font-size: 17px; font-weight: 800; color: #3d2208; }
+        .planetsHeading { margin: 14px 0 10px; font-size: 16.5px; font-weight: 800; color: #3d2208; }
+        .planetsSection .planetsHeading { margin-top: 0; }
         .planetToggleRow { display: flex; gap: 10px; margin-bottom: 14px; }
         .outlineYellow, .outlineMuted { padding: 8px 20px; border-radius: 99px; background: #fffdf6; font-size: 14px; font-weight: 700; cursor: pointer; }
         .outlineYellow { border: 1.5px solid #ff9900; color: #3d2208; background: #fff4d1; }
@@ -2106,7 +2328,7 @@ export default function Home() {
         .reportCard { margin-top: 12px; padding: 16px; border: 1px solid #ecc672; border-radius: 14px; background: #fff9ea; font-size: 14px; line-height: 1.6; }
 
         @media print {
-          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
+          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .modeToggleBar, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
             display: none !important;
           }
           .shell { background: #fff !important; }
