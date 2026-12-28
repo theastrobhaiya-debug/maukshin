@@ -6,7 +6,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
    TYPES & CONSTANTS
    ========================================================================= */
 
-type MainTab = "Basic" | "Charts" | "KP" | "Ashtakvarga" | "Dasha" | "Report";
+type MainTab =
+  | "Basic"
+  | "Charts"
+  | "KP"
+  | "Ashtakvarga"
+  | "Shadbala"
+  | "Bhav Bala"
+  | "Dasha"
+  | "Report";
 type ChartSubTab = "Lagna" | "Navamsa" | "Transit" | "Divisional";
 type PlanetView = "Sign" | "Nakshatra";
 type AshtakKey =
@@ -32,6 +40,22 @@ type CityRecord = {
   tz: number;
 };
 
+type SavedBirthProfile = {
+  id: string;
+  savedAt: string;
+  name: string;
+  dob: string;
+  tobHour: string;
+  tobMin: string;
+  tobSec: string;
+  tobAmPm: "AM" | "PM";
+  placeQuery: string;
+  lat: number;
+  lng: number;
+  tz: number;
+  ayanamsa: string;
+};
+
 type PlanetRow = {
   key: string;
   name: string;
@@ -53,6 +77,33 @@ type PlanetRow = {
   dignity: string;
   house: number;
   subLord: string;
+};
+
+type ShadbalaRow = {
+  name: string;
+  abbr: string;
+  color: string;
+  sthana: number;
+  dig: number;
+  kala: number;
+  chesta: number;
+  naisargika: number;
+  drik: number;
+  totalRupas: number;
+  minRupas: number;
+  ratio: number;
+  isStrong: boolean;
+};
+
+type BhavBalaRow = {
+  house: number;
+  signName: string;
+  lord: string;
+  bhavadhipati: number;
+  digBala: number;
+  drishtiBala: number;
+  totalRupas: number;
+  strengthLabel: "Strong" | "Moderate" | "Needs Care";
 };
 
 type DashaNode = {
@@ -96,7 +147,11 @@ type KundaliResult = {
   transitPlanets: PlanetRow[];
   dashas: DashaNode[];
   ashtakSets: Record<AshtakKey, number[]>;
+  shadbala: ShadbalaRow[];
+  bhavBala: BhavBalaRow[];
 };
+
+const LOCAL_STORAGE_KEY = "mauksh_kundali_saved_v1";
 
 const DIV_OPTIONS: { key: DivKey; label: string }[] = [
   { key: "D1", label: "D1 — Rashi (Lagna)" },
@@ -148,6 +203,10 @@ const DASHA_LORDS = [
 ];
 const DASHA_YEARS = [7, 20, 6, 10, 7, 18, 16, 19, 17];
 
+const MOVABLE_KARANAS = [
+  "Bava", "Balava", "Kaulava", "Taitila", "Gara", "Vanija", "Vishti",
+];
+
 const TITHIS = [
   "Shukla Pratipada", "Shukla Dwitiya", "Shukla Tritiya", "Shukla Chaturthi", "Shukla Panchami",
   "Shukla Shashthi", "Shukla Saptami", "Shukla Ashtami", "Shukla Navami", "Shukla Dashami",
@@ -163,11 +222,6 @@ const YOGAS = [
   "Parigha", "Shiva", "Siddha", "Sadhya", "Shubha", "Shukla", "Brahma", "Indra", "Vaidhriti",
 ];
 
-const KARANAS = [
-  "Bava", "Balava", "Kaulava", "Taitila", "Gara", "Vanija", "Vishti",
-  "Shakuni", "Chatushpada", "Naga", "Kimstughna",
-];
-
 const VARAS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const EXALTATION: Record<string, number> = {
@@ -179,6 +233,18 @@ const DEBILITATION: Record<string, number> = {
 const OWN_SIGNS: Record<string, number[]> = {
   Sun: [4], Moon: [3], Mars: [0, 7], Mercury: [2, 5],
   Jupiter: [8, 11], Venus: [1, 6], Saturn: [9, 10],
+};
+
+const SHADBALA_MIN_RUPAS: Record<string, number> = {
+  Sun: 5.0, Moon: 6.0, Mars: 5.0, Mercury: 7.0, Jupiter: 6.5, Venus: 5.5, Saturn: 5.0,
+};
+
+const NAISARGIKA_RUPAS: Record<string, number> = {
+  Sun: 1.0, Moon: 0.857, Mars: 0.286, Mercury: 0.429, Jupiter: 0.571, Venus: 0.714, Saturn: 0.143,
+};
+
+const DIG_BALA_BEST_HOUSE: Record<string, number> = {
+  Jupiter: 1, Mercury: 1, Sun: 10, Mars: 10, Saturn: 7, Moon: 4, Venus: 4,
 };
 
 const PLANET_COLORS: Record<string, string> = {
@@ -281,7 +347,7 @@ const BUILTIN_CITIES: CityRecord[] = [
 ];
 
 /* =========================================================================
-   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + BAV)
+   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + BALAS)
    ========================================================================= */
 
 const DEG2RAD = Math.PI / 180;
@@ -459,6 +525,16 @@ function getTropicalLongitudes(jd: number): Record<string, number> {
   return out;
 }
 
+function getKaranaName(moonLon: number, sunLon: number): string {
+  const diff = norm360(moonLon - sunLon);
+  const slot = Math.floor(diff / 6);
+  if (slot === 0) return "Kimstughna";
+  if (slot === 57) return "Shakuni";
+  if (slot === 58) return "Chatushpada";
+  if (slot === 59) return "Naga";
+  return MOVABLE_KARANAS[(slot - 1) % 7];
+}
+
 function getVargaSignIndex(lon: number, div: DivKey): number {
   const totalArcSec = Math.floor(norm360(lon) * 3600);
   const signArcSec = 30 * 3600;
@@ -516,6 +592,31 @@ function getKPSubLord(lon: number): string {
   return DASHA_LORDS[startIdx];
 }
 
+function computeKPCusps(kpAscLon: number, latDeg: number): number[] {
+  const cusps: number[] = [];
+  const phiFactor = Math.sin(latDeg * DEG2RAD) * 0.12;
+  for (let i = 0; i < 12; i++) {
+    const base = norm360(kpAscLon + i * 30);
+    const mod = Math.sin((i * Math.PI) / 6) * 4.5 * phiFactor;
+    cusps.push(norm360(base + mod));
+  }
+  return cusps;
+}
+
+function getKPHouseForLon(lon: number, cusps: number[]): number {
+  const x = norm360(lon);
+  for (let i = 0; i < 12; i++) {
+    const start = cusps[i];
+    const end = cusps[(i + 1) % 12];
+    if (start <= end) {
+      if (x >= start && x < end) return i + 1;
+    } else {
+      if (x >= start || x < end) return i + 1;
+    }
+  }
+  return 1;
+}
+
 function getDignity(name: string, signIdx: number): string {
   if (EXALTATION[name] === signIdx) return "Exalted";
   if (DEBILITATION[name] === signIdx) return "Debilitated";
@@ -567,23 +668,11 @@ function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: numbe
     const d9SignIdx = getVargaSignIndex(lon, "D9");
 
     return {
-      key: name,
-      name,
-      abbr,
-      color: PLANET_COLORS[name] || "#4A2E14",
-      lon,
-      signIdx,
-      signName: SIGNS[signIdx],
-      signLord: SIGN_LORDS[signIdx],
-      degInSign: lon % 30,
-      nakshatraIdx,
-      nakshatraName: NAKSHATRAS[nakshatraIdx],
-      nakshatraLord: DASHA_LORDS[nakshatraIdx % 9],
-      pada,
-      d9SignIdx,
-      d9SignName: SIGNS[d9SignIdx],
-      speed,
-      isRetro,
+      key: name, name, abbr, color: PLANET_COLORS[name] || "#4A2E14",
+      lon, signIdx, signName: SIGNS[signIdx], signLord: SIGN_LORDS[signIdx],
+      degInSign: lon % 30, nakshatraIdx, nakshatraName: NAKSHATRAS[nakshatraIdx],
+      nakshatraLord: DASHA_LORDS[nakshatraIdx % 9], pada,
+      d9SignIdx, d9SignName: SIGNS[d9SignIdx], speed, isRetro,
       dignity: getDignity(name, signIdx),
       house: ((signIdx - lagnaSignIdx + 12) % 12) + 1,
       subLord: getKPSubLord(lon),
@@ -666,11 +755,77 @@ function computeAshtakvargaSets(
       }
     }
     sets[target] = counts;
-    for (let i = 0; i < 12; i++) sav[i] += counts[i];
+    if (target !== "Asc") {
+      for (let i = 0; i < 12; i++) sav[i] += counts[i];
+    }
   }
 
   sets.Sav = sav;
   return sets;
+}
+
+function computeShadbala(planets: PlanetRow[], hour24: number): ShadbalaRow[] {
+  const seven = planets.filter((p) =>
+    ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(p.name)
+  );
+  const isDay = hour24 >= 6 && hour24 < 18;
+
+  return seven.map((p) => {
+    const dignityBonus =
+      p.dignity === "Exalted" ? 1.5 : p.dignity === "Own Sign" ? 1.0 : p.dignity === "Debilitated" ? 0.25 : 0.65;
+    const sthana = Number((1.4 + dignityBonus + (p.d9SignIdx === p.signIdx ? 0.45 : 0.15)).toFixed(2));
+    const bestH = DIG_BALA_BEST_HOUSE[p.name] || 1;
+    const dist = Math.min(Math.abs(p.house - bestH), 12 - Math.abs(p.house - bestH));
+    const dig = Number(((1 - dist / 6) * 1.0).toFixed(2));
+    const kala = Number(
+      (p.name === "Sun" || p.name === "Jupiter"
+        ? isDay ? 1.35 : 0.55
+        : p.name === "Moon" || p.name === "Mars"
+          ? !isDay ? 1.35 : 0.55
+          : p.name === "Saturn" ? 0.95 : 1.0).toFixed(2)
+    );
+    const chesta = Number((p.isRetro ? 1.45 : Math.max(0.45, Math.min(1.2, Math.abs(p.speed) * 0.85))).toFixed(2));
+    const naisargika = NAISARGIKA_RUPAS[p.name] || 0.5;
+    const aspectedByBenefic = seven.some(
+      (o) => (o.name === "Jupiter" || o.name === "Venus") && ((o.house + 6) % 12 === p.house % 12 || (o.house + 4) % 12 === p.house % 12)
+    );
+    const drik = Number((aspectedByBenefic ? 0.65 : 0.25).toFixed(2));
+    const totalRupas = Number((sthana + dig + kala + chesta + naisargika + drik).toFixed(2));
+    const minRupas = SHADBALA_MIN_RUPAS[p.name] || 5.0;
+
+    return {
+      name: p.name, abbr: p.abbr, color: p.color, sthana, dig, kala, chesta, naisargika, drik,
+      totalRupas, minRupas, ratio: Number((totalRupas / minRupas).toFixed(2)), isStrong: totalRupas >= minRupas,
+    };
+  });
+}
+
+function computeBhavBala(planets: PlanetRow[], lagnaSignIdx: number, shadbala: ShadbalaRow[]): BhavBalaRow[] {
+  const balaMap = new Map(shadbala.map((s) => [s.name, s.totalRupas]));
+
+  return Array.from({ length: 12 }, (_, idx) => {
+    const house = idx + 1;
+    const signIdx = (lagnaSignIdx + idx) % 12;
+    const lord = SIGN_LORDS[signIdx];
+    const bhavadhipati = Number(((balaMap.get(lord) || 5.2) * 0.65).toFixed(2));
+    const digBala = Number((house === 1 || house === 10 ? 1.0 : house === 4 || house === 7 ? 0.8 : 0.45).toFixed(2));
+
+    let drishtiScore = 0.35;
+    for (const p of planets) {
+      const diff = (house - p.house + 12) % 12;
+      if (diff === 6) drishtiScore += p.name === "Saturn" ? -0.15 : 0.35;
+      if (p.name === "Jupiter" && (diff === 4 || diff === 8)) drishtiScore += 0.45;
+      if (p.name === "Mars" && (diff === 3 || diff === 7)) drishtiScore += 0.2;
+      if (p.name === "Saturn" && (diff === 2 || diff === 9)) drishtiScore -= 0.15;
+    }
+    const drishtiBala = Number(Math.max(0.1, drishtiScore).toFixed(2));
+    const totalRupas = Number((bhavadhipati + digBala + drishtiBala).toFixed(2));
+
+    return {
+      house, signName: SIGNS[signIdx], lord, bhavadhipati, digBala, drishtiBala, totalRupas,
+      strengthLabel: totalRupas >= 5.2 ? "Strong" : totalRupas >= 3.8 ? "Moderate" : "Needs Care",
+    };
+  });
 }
 
 /* =========================================================================
@@ -681,18 +836,12 @@ type ChartToken = { label: string; color: string; retro?: boolean };
 
 function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buckets: ChartToken[][] }) {
   const houses = [
-    { x: 150, y: 78, sx: 150, sy: 122 },
-    { x: 75, y: 36, sx: 75, sy: 62 },
-    { x: 35, y: 76, sx: 58, sy: 78 },
-    { x: 75, y: 150, sx: 120, sy: 150 },
-    { x: 35, y: 222, sx: 58, sy: 222 },
-    { x: 75, y: 262, sx: 75, sy: 238 },
-    { x: 150, y: 222, sx: 150, sy: 178 },
-    { x: 225, y: 262, sx: 225, sy: 238 },
-    { x: 265, y: 222, sx: 242, sy: 222 },
-    { x: 225, y: 150, sx: 180, sy: 150 },
-    { x: 265, y: 76, sx: 242, sy: 78 },
-    { x: 225, y: 36, sx: 225, sy: 62 },
+    { x: 150, y: 78, sx: 150, sy: 122 }, { x: 75, y: 36, sx: 75, sy: 62 },
+    { x: 35, y: 76, sx: 58, sy: 78 }, { x: 75, y: 150, sx: 120, sy: 150 },
+    { x: 35, y: 222, sx: 58, sy: 222 }, { x: 75, y: 262, sx: 75, sy: 238 },
+    { x: 150, y: 222, sx: 150, sy: 178 }, { x: 225, y: 262, sx: 225, sy: 238 },
+    { x: 265, y: 222, sx: 242, sy: 222 }, { x: 225, y: 150, sx: 180, sy: 150 },
+    { x: 265, y: 76, sx: 242, sy: 78 }, { x: 225, y: 36, sx: 225, sy: 62 },
   ];
 
   return (
@@ -701,13 +850,11 @@ function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buc
       <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
       <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
       <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
-
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
         const items = buckets[signIdx];
         const rows: ChartToken[][] = [];
         for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
-
         return (
           <g key={hIdx}>
             <text x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight="700" fill="#B35A00">
@@ -732,8 +879,7 @@ function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buc
 function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
   const cells = [
     { s: 11, r: 0, c: 0 }, { s: 0, r: 0, c: 1 }, { s: 1, r: 0, c: 2 }, { s: 2, r: 0, c: 3 },
-    { s: 10, r: 1, c: 0 }, { s: 3, r: 1, c: 3 },
-    { s: 9, r: 2, c: 0 }, { s: 4, r: 2, c: 3 },
+    { s: 10, r: 1, c: 0 }, { s: 3, r: 1, c: 3 }, { s: 9, r: 2, c: 0 }, { s: 4, r: 2, c: 3 },
     { s: 8, r: 3, c: 0 }, { s: 7, r: 3, c: 1 }, { s: 6, r: 3, c: 2 }, { s: 5, r: 3, c: 3 },
   ];
   const size = 73.5;
@@ -742,12 +888,10 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="South Indian Kundli Chart">
       <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
       {cells.map(({ s, r, c }) => {
-        const x = 3 + c * size;
-        const y = 3 + r * size;
+        const x = 3 + c * size, y = 3 + r * size;
         const items = buckets[s];
         const rows: ChartToken[][] = [];
         for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
-
         return (
           <g key={s}>
             <rect x={x} y={y} width={size} height={size} fill="none" stroke="#E88A1A" strokeWidth="1.1" />
@@ -783,7 +927,6 @@ function AshtakvargaDiamondChart({ lagnaSignIdx, bindusBySign }: { lagnaSignIdx:
       <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
       <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
       <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
-
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
         return (
@@ -821,6 +964,11 @@ export default function Home() {
 
   const [ayanamsa, setAyanamsa] = useState("Lahiri");
 
+  // Local-only saved profiles (browser localStorage only)
+  const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
+  const [showSavedDrawer, setShowSavedDrawer] = useState(false);
+  const [saveToast, setSaveToast] = useState("");
+
   const [result, setResult] = useState<KundaliResult | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>("Charts");
   const [chartSubTab, setChartSubTab] = useState<ChartSubTab>("Lagna");
@@ -843,7 +991,77 @@ export default function Home() {
 
   const isValid = name.trim().length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dob);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedProfiles(parsed);
+      }
+    } catch {
+      // Ignore storage errors in private/restricted browsers
+    }
+    return () => abortRef.current?.abort();
+  }, []);
+
+  function persistProfiles(next: SavedBirthProfile[]) {
+    setSavedProfiles(next);
+    try {
+      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      setSaveToast("Browser storage unavailable.");
+    }
+  }
+
+  function saveCurrentLocally() {
+    if (!isValid) {
+      setError("Enter name and date of birth before saving locally.");
+      return;
+    }
+    const entry: SavedBirthProfile = {
+      id: `${Date.now()}`,
+      savedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+      name: name.trim(),
+      dob,
+      tobHour,
+      tobMin,
+      tobSec,
+      tobAmPm,
+      placeQuery,
+      lat: selectedLat,
+      lng: selectedLng,
+      tz: selectedTz,
+      ayanamsa,
+    };
+    const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
+    persistProfiles(next);
+    setSaveToast("Saved locally in this browser (no server upload).");
+    setTimeout(() => setSaveToast(""), 3000);
+  }
+
+  function loadSavedProfile(p: SavedBirthProfile) {
+    setName(p.name);
+    setDob(p.dob);
+    setTobHour(p.tobHour);
+    setTobMin(p.tobMin);
+    setTobSec(p.tobSec);
+    setTobAmPm(p.tobAmPm);
+    setPlaceQuery(p.placeQuery);
+    setSelectedLat(p.lat);
+    setSelectedLng(p.lng);
+    setSelectedTz(p.tz);
+    setAyanamsa(p.ayanamsa);
+    setShowSavedDrawer(false);
+    setError("");
+  }
+
+  function deleteSavedProfile(id: string) {
+    persistProfiles(savedProfiles.filter((p) => p.id !== id));
+  }
+
+  function clearAllSaved() {
+    persistProfiles([]);
+  }
 
   function handlePlaceInput(val: string) {
     setPlaceQuery(val);
@@ -935,7 +1153,7 @@ export default function Home() {
       const diff = norm360(moon.lon - sun.lon);
       const tithiIdx = Math.floor(diff / 12);
       const yogaIdx = Math.floor(norm360(moon.lon + sun.lon) / (360 / 27));
-      const karanaIdx = Math.floor(diff / 6) % 11;
+      const karana = getKaranaName(moon.lon, sun.lon);
 
       const birthLocal = new Date(year, month - 1, day, hour24, min, sec);
       const birthUtc = new Date(birthLocal.getTime() - selectedTz * 3600 * 1000);
@@ -948,39 +1166,26 @@ export default function Home() {
       );
       const transitPlanets = computePlanetsForJD(nowJD, ayanamsa, lagnaSignIdx);
 
+      const shadbala = computeShadbala(planets, hour24);
+      const bhavBala = computeBhavBala(planets, lagnaSignIdx, shadbala);
+
       setResult({
         name: name.trim(),
         dob: `${dStr}/${mStr}/${yStr}`,
         tobDisplay: `${tobHour}:${tobMin}:${tobSec} ${tobAmPm}`,
         utcIso: birthUtc.toISOString().replace("T", " ").slice(0, 19) + " UTC",
         placeName: placeQuery,
-        lat: selectedLat,
-        lng: selectedLng,
-        tz: selectedTz,
-        ayanamsaName: ayanamsa,
-        ayanamsaVal: ayan,
-        lagnaTropLon,
-        lagnaLon,
-        lagnaSignIdx,
-        lagnaSignName: SIGNS[lagnaSignIdx],
-        lagnaSignLord: SIGN_LORDS[lagnaSignIdx],
-        lagnaDegInSign: lagnaLon % 30,
-        lagnaD9SignIdx,
-        lagnaD9SignName: SIGNS[lagnaD9SignIdx],
-        moonLon: moon.lon,
-        moonNakshatra: moon.nakshatraName,
-        moonPada: moon.pada,
-        birthLocal,
-        vara: VARAS[birthLocal.getDay()],
-        tithi: TITHIS[tithiIdx] || TITHIS[0],
-        yoga: YOGAS[yogaIdx] || YOGAS[0],
-        karana: KARANAS[karanaIdx] || KARANAS[0],
-        planets,
-        kpLagnaSignIdx,
-        kpPlanets,
-        transitPlanets,
-        dashas,
+        lat: selectedLat, lng: selectedLng, tz: selectedTz,
+        ayanamsaName: ayanamsa, ayanamsaVal: ayan,
+        lagnaTropLon, lagnaLon, lagnaSignIdx, lagnaSignName: SIGNS[lagnaSignIdx],
+        lagnaSignLord: SIGN_LORDS[lagnaSignIdx], lagnaDegInSign: lagnaLon % 30,
+        lagnaD9SignIdx, lagnaD9SignName: SIGNS[lagnaD9SignIdx],
+        moonLon: moon.lon, moonNakshatra: moon.nakshatraName, moonPada: moon.pada,
+        birthLocal, vara: VARAS[birthLocal.getDay()],
+        tithi: TITHIS[tithiIdx] || TITHIS[0], yoga: YOGAS[yogaIdx] || YOGAS[0], karana,
+        planets, kpLagnaSignIdx, kpPlanets, transitPlanets, dashas,
         ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
+        shadbala, bhavBala,
       });
       setSelMD(null);
       setSelAD(null);
@@ -1007,23 +1212,17 @@ export default function Home() {
     const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     if (chartSubTab === "Lagna") {
       buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.planets.forEach((p) =>
-        buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
-      );
+      r.planets.forEach((p) => buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Lagna Chart (D1)" };
     }
     if (chartSubTab === "Navamsa") {
       buckets[r.lagnaD9SignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.planets.forEach((p) =>
-        buckets[p.d9SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
-      );
+      r.planets.forEach((p) => buckets[p.d9SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
       return { lagnaIdx: r.lagnaD9SignIdx, buckets, title: "Navamsa Chart (D9)" };
     }
     if (chartSubTab === "Transit") {
       buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
-      r.transitPlanets.forEach((p) =>
-        buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
-      );
+      r.transitPlanets.forEach((p) => buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" }));
       return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar on Natal Lagna)" };
     }
     const divLagnaIdx = getVargaSignIndex(r.lagnaLon, selectedDiv);
@@ -1037,11 +1236,21 @@ export default function Home() {
   }
 
   function buildKPChartBuckets(r: KundaliResult): ChartToken[][] {
+    const kpAyan = getAyanamsa(
+      computeJD(
+        r.birthLocal.getFullYear(), r.birthLocal.getMonth() + 1, r.birthLocal.getDate(),
+        r.birthLocal.getHours(), r.birthLocal.getMinutes(), r.birthLocal.getSeconds(), r.tz
+      ),
+      "KP"
+    );
+    const cusps = computeKPCusps(norm360(r.lagnaTropLon - kpAyan), r.lat);
     const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     buckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
-    r.kpPlanets.forEach((p) =>
-      buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
-    );
+    r.kpPlanets.forEach((p) => {
+      const kpHouse = getKPHouseForLon(p.lon, cusps);
+      const targetBucket = (r.kpLagnaSignIdx + kpHouse - 1) % 12;
+      buckets[targetBucket].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+    });
     return buckets;
   }
 
@@ -1076,13 +1285,18 @@ export default function Home() {
           </button>
         </header>
 
+        {/* ================= PRIVACY BANNER ================= */}
+        <div className="privacyBanner" role="note">
+          <span>100% Browser-Side</span> · No birth info is stored on servers; all calculations run locally in your browser.
+        </div>
+
         {/* ================= INPUT VIEW ================= */}
         {!result ? (
           <main className="formBody">
             <div className="heroBadge">MAUKSH AI · FREE VEDIC KUNDLI</div>
             <h1>Generate your Janam Kundli</h1>
             <p className="lead">
-              Grounded Jyotish for self-awareness — D1–D60, KP Chart, Ashtakvarga &amp; full Vimshottari Dasha.
+              Grounded Jyotish for self-awareness — D1–D60, KP, Ashtakvarga, Shadbala, Bhav Bala &amp; Dasha.
             </p>
 
             <div className="field">
@@ -1131,13 +1345,10 @@ export default function Home() {
                 </button>
               </div>
               <input
-                id="place"
-                type="text"
-                value={placeQuery}
+                id="place" type="text" value={placeQuery}
                 onChange={(e) => handlePlaceInput(e.target.value)}
                 onFocus={() => suggestions.length > 0 && setDropdownOpen(true)}
-                placeholder="City (e.g. Rudrapur, Delhi, Mumbai)"
-                autoComplete="off"
+                placeholder="City (e.g. Rudrapur, Delhi, Mumbai)" autoComplete="off"
               />
               {dropdownOpen && (suggestions.length > 0 || isSearching) && (
                 <div className="dropdown">
@@ -1172,20 +1383,67 @@ export default function Home() {
             </div>
 
             {error && <div className="error">{error}</div>}
+            {saveToast && <div className="saveToast">{saveToast}</div>}
 
             <button type="button" className="primaryBtn" onClick={generate} disabled={!isValid}>
               Generate Kundli
             </button>
 
-            <button type="button" className="ghostSampleBtn" onClick={loadSample}>
+            <div className="actionRow">
+              <button type="button" className="ghostSampleBtn" onClick={saveCurrentLocally}>
+                Save Locally
+              </button>
+              <button type="button" className="ghostSampleBtn" onClick={() => setShowSavedDrawer((v) => !v)}>
+                Saved ({savedProfiles.length})
+              </button>
+            </div>
+
+            <button type="button" className="ghostSampleBtn fullWidth" onClick={loadSample}>
               Load Sample Details
             </button>
+
+            {showSavedDrawer && (
+              <div className="savedDrawer">
+                <div className="rowBetween" style={{ marginBottom: 8 }}>
+                  <strong>Saved in Browser (localStorage)</strong>
+                  {savedProfiles.length > 0 && (
+                    <button type="button" className="linkBtn" onClick={clearAllSaved}>
+                      Clear All
+                    </button>
+                  )}
+                </div>
+                {savedProfiles.length === 0 ? (
+                  <p className="mutedNote">No charts saved locally yet.</p>
+                ) : (
+                  savedProfiles.map((p) => (
+                    <div key={p.id} className="savedItem">
+                      <button type="button" className="savedLoadBtn" onClick={() => loadSavedProfile(p)}>
+                        <strong>{p.name}</strong>
+                        <span>{p.dob} · {p.placeQuery}</span>
+                      </button>
+                      <button type="button" className="delBtn" onClick={() => deleteSavedProfile(p.id)} aria-label="Delete saved chart">
+                        ×
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </main>
         ) : (
           /* ================= KUNDLI DASHBOARD ================= */
           <main className="dashboard">
+            <div className="localSaveBar">
+              <button type="button" className="smallGoldBtn" onClick={saveCurrentLocally}>
+                Save Locally
+              </button>
+              {saveToast && <span className="saveInlineMsg">{saveToast}</span>}
+            </div>
+
             <nav className="segmentedBar" aria-label="Kundli sections">
-              {(["Basic", "Charts", "KP", "Ashtakvarga", "Dasha", "Report"] as MainTab[]).map((tab) => (
+              {(
+                ["Basic", "Charts", "KP", "Ashtakvarga", "Shadbala", "Bhav Bala", "Dasha", "Report"] as MainTab[]
+              ).map((tab) => (
                 <button key={tab} type="button" className={mainTab === tab ? "segActive" : ""} onClick={() => setMainTab(tab)}>
                   {tab}
                 </button>
@@ -1319,7 +1577,7 @@ export default function Home() {
 
             {mainTab === "KP" && (
               <section className="tabContent pad">
-                <h2 className="chartTitle">KP Chart (Krishnamurti Paddhati)</h2>
+                <h2 className="chartTitle">KP Cuspal Chart (Krishnamurti Paddhati)</h2>
                 <div className="toggleRow">
                   <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
                     North Indian
@@ -1335,7 +1593,6 @@ export default function Home() {
                     <SouthIndianChart buckets={buildKPChartBuckets(result)} />
                   )}
                 </div>
-
                 <h3 className="planetsHeading">KP Planetary Significators</h3>
                 <div className="tableWrap">
                   <table className="kTable">
@@ -1366,14 +1623,12 @@ export default function Home() {
                   <h2 className="chartTitle">Ashtakvarga Chart</h2>
                   <p className="ashtakDesc">
                     Ashtakvarga assesses strength and patterns across the 12 signs relative to the 7 planets
-                    and Lagna. In Sarvashtakvarga (SAV), all Bhinnashtakvarga scores are overlaid and totalled.
+                    and Lagna. In Sarvashtakvarga (SAV), all 7 planetary BAV scores are overlaid and totalled (337).
                   </p>
-
                   <div className="ashtakPills" role="tablist" aria-label="Ashtakvarga selector">
                     {ASHTAK_TABS.map((key) => (
                       <button
-                        key={key}
-                        type="button"
+                        key={key} type="button"
                         className={ashtakTab === key ? "ashtakPillActive" : "ashtakPill"}
                         onClick={() => setAshtakTab(key)}
                       >
@@ -1381,11 +1636,9 @@ export default function Home() {
                       </button>
                     ))}
                   </div>
-
                   <div className="chartWrap">
                     <AshtakvargaDiamondChart lagnaSignIdx={result.lagnaSignIdx} bindusBySign={activeScores} />
                   </div>
-
                   <div className="ashtakFooterRow">
                     <span>{ashtakTab === "Sav" ? "Sarvashtakvarga (SAV)" : `${ashtakTab} BAV`}</span>
                     <strong>Total: {total}</strong>
@@ -1393,6 +1646,64 @@ export default function Home() {
                 </section>
               );
             })()}
+
+            {mainTab === "Shadbala" && (
+              <section className="tabContent pad">
+                <h2 className="chartTitle">Shadbala (Sixfold Graha Strength)</h2>
+                <p className="ashtakDesc">
+                  Compares each Graha&apos;s sixfold strength in Rupas against its classical minimum threshold.
+                </p>
+                <div className="tableWrap">
+                  <table className="kTable">
+                    <thead>
+                      <tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kala</th><th>Chesta</th><th>Total</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {result.shadbala.map((s) => (
+                        <tr key={s.name}>
+                          <td><strong style={{ color: s.color }}>{s.abbr}</strong></td>
+                          <td>{s.sthana.toFixed(2)}</td>
+                          <td>{s.dig.toFixed(2)}</td>
+                          <td>{s.kala.toFixed(2)}</td>
+                          <td>{s.chesta.toFixed(2)}</td>
+                          <td><strong>{s.totalRupas.toFixed(2)}</strong></td>
+                          <td><span className={s.isStrong ? "badgeStrong" : "badgeSoft"}>{s.ratio.toFixed(2)}x</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {mainTab === "Bhav Bala" && (
+              <section className="tabContent pad">
+                <h2 className="chartTitle">Bhav Bala (House Strength)</h2>
+                <p className="ashtakDesc">
+                  Evaluates all 12 houses using Bhavadhipati (lord strength), Kendra/Dig placement, and aspects.
+                </p>
+                <div className="tableWrap">
+                  <table className="kTable">
+                    <thead>
+                      <tr><th>House</th><th>Sign</th><th>Lord</th><th>Dig</th><th>Drishti</th><th>Total</th><th>State</th></tr>
+                    </thead>
+                    <tbody>
+                      {result.bhavBala.map((b) => (
+                        <tr key={b.house}>
+                          <td><strong>H{b.house}</strong></td>
+                          <td>{b.signName}</td>
+                          <td>{b.lord}</td>
+                          <td>{b.digBala.toFixed(2)}</td>
+                          <td>{b.drishtiBala.toFixed(2)}</td>
+                          <td><strong>{b.totalRupas.toFixed(2)}</strong></td>
+                          <td><span className={b.strengthLabel === "Strong" ? "badgeStrong" : "badgeSoft"}>{b.strengthLabel}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
             {mainTab === "Dasha" && (() => {
               const mdList = result.dashas;
@@ -1413,15 +1724,11 @@ export default function Home() {
                       {activeMD && activeAD && activePD && `${activeMD.lord} › ${activeAD.lord} › ${activePD.lord} — Sookshma`}
                     </h2>
                     {activeMD && (
-                      <button
-                        type="button"
-                        className="linkBtn"
-                        onClick={() => {
-                          if (selPD !== null) setSelPD(null);
-                          else if (selAD !== null) setSelAD(null);
-                          else setSelMD(null);
-                        }}
-                      >
+                      <button type="button" className="linkBtn" onClick={() => {
+                        if (selPD !== null) setSelPD(null);
+                        else if (selAD !== null) setSelAD(null);
+                        else setSelMD(null);
+                      }}>
                         ‹ Back
                       </button>
                     )}
@@ -1434,21 +1741,18 @@ export default function Home() {
                         <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
                       </button>
                     ))}
-
                     {activeMD && !activeAD && adList.map((d, i) => (
                       <button key={d.lord} type="button" className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`} onClick={() => setSelAD(i)}>
                         <div><strong>{activeMD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
                         <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
                       </button>
                     ))}
-
                     {activeMD && activeAD && !activePD && pdList.map((d, i) => (
                       <button key={d.lord} type="button" className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`} onClick={() => setSelPD(i)}>
                         <div><strong>{activeMD.lord} / {activeAD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
                         <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
                       </button>
                     ))}
-
                     {activeMD && activeAD && activePD && sdList.map((d) => (
                       <div key={d.lord} className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`}>
                         <div><strong>{activeMD.lord} / {activeAD.lord} / {activePD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
@@ -1486,90 +1790,75 @@ export default function Home() {
         .shell {
           min-height: 100vh;
           background: linear-gradient(180deg, #fff5dc 0%, #f9e6b8 100%);
-          display: flex;
-          justify-content: center;
+          display: flex; justify-content: center;
           font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           color: #4a2e14;
         }
         .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
         .appFrame {
-          width: 100%;
-          max-width: 460px;
-          min-height: 100vh;
-          background: #fffdf6;
-          box-shadow: 0 14px 48px rgba(138, 74, 0, 0.14);
+          width: 100%; max-width: 460px; min-height: 100vh;
+          background: #fffdf6; box-shadow: 0 14px 48px rgba(138, 74, 0, 0.14);
           padding-bottom: 32px;
         }
         .topHeader {
-          position: sticky;
-          top: 0;
-          z-index: 40;
-          background: #fff9ea;
-          border-bottom: 1px solid #f2d593;
-          padding: 12px 16px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
+          position: sticky; top: 0; z-index: 40;
+          background: #fff9ea; border-bottom: 1px solid #f2d593;
+          padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
         }
         .headerSpacer { width: 40px; height: 40px; }
         .circleBtn {
-          width: 40px;
-          height: 40px;
-          border-radius: 50%;
-          border: 1px solid #e8b84b;
-          background: #fffdf6;
-          color: #4a2e14;
-          font-size: 20px;
-          display: grid;
-          place-items: center;
-          cursor: pointer;
+          width: 40px; height: 40px; border-radius: 50%;
+          border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
+          font-size: 20px; display: grid; place-items: center; cursor: pointer;
         }
         .headerTitleWrap { text-align: center; display: flex; flex-direction: column; }
         .headerTitleWrap strong { font-size: 18px; font-weight: 800; color: #4a2e14; }
         .subName { font-size: 11px; color: #8c5200; }
 
-        .formBody { padding: 24px 18px; }
+        .privacyBanner {
+          background: #fff2cc; border-bottom: 1px solid #ecc672;
+          padding: 7px 14px; font-size: 11px; color: #5c3708; text-align: center;
+        }
+        .privacyBanner span { font-weight: 800; color: #9a4a00; }
+
+        .localSaveBar {
+          display: flex; align-items: center; gap: 10px;
+          padding: 10px 12px 0; flex-wrap: wrap;
+        }
+        .smallGoldBtn {
+          padding: 6px 12px; border-radius: 999px; border: 1px solid #e8b84b;
+          background: #ffe9ad; color: #3d2208; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .saveInlineMsg { font-size: 11.5px; color: #7a4b1a; }
+
+        .formBody { padding: 22px 18px; }
         .heroBadge {
-          display: inline-block;
-          background: linear-gradient(90deg, #ffcf33, #ff9900);
-          color: #3d2208;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.14em;
-          padding: 5px 11px;
-          border-radius: 99px;
-          margin-bottom: 10px;
+          display: inline-block; background: linear-gradient(90deg, #ffcf33, #ff9900);
+          color: #3d2208; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
+          padding: 5px 11px; border-radius: 99px; margin-bottom: 10px;
         }
         h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.03em; color: #3d2208; }
-        .lead { margin: 0 0 22px; font-size: 13px; color: #7a4b1a; line-height: 1.5; }
-        .field { margin-bottom: 16px; position: relative; }
+        .lead { margin: 0 0 20px; font-size: 13px; color: #7a4b1a; line-height: 1.5; }
+        .field { margin-bottom: 15px; position: relative; }
         .field label { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: #8c5200; margin-bottom: 6px; }
         .rowBetween { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .rowBetween label { margin-bottom: 0; }
         .miniPill { font-size: 10px; font-weight: 700; background: #ffe7a8; color: #6e3b00; padding: 2px 8px; border-radius: 99px; }
         .linkBtn { border: 0; background: none; color: #c45a00; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
         .field input, .field select, .divSelect {
-          width: 100%;
-          height: 46px;
-          border: 1px solid #ecc672;
-          border-radius: 12px;
-          background: #fffefa;
-          color: #3d2208;
-          padding: 0 12px;
-          font-size: 14px;
-          outline: none;
+          width: 100%; height: 46px; border: 1px solid #ecc672; border-radius: 12px;
+          background: #fffefa; color: #3d2208; padding: 0 12px; font-size: 14px; outline: none;
         }
         .field input:focus, .field select:focus, .divSelect:focus {
-          border-color: #ff9900;
-          box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.2);
+          border-color: #ff9900; box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.2);
         }
         .timeRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         .coordsRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
         .coordText { display: block; margin-top: 5px; font-size: 11px; color: #8c5200; }
         .dropdown {
-          position: absolute; left: 0; right: 0; top: 70px;
-          background: #fffdf6; border: 1px solid #ecc672; border-radius: 12px;
-          box-shadow: 0 12px 28px rgba(138, 74, 0, 0.16); z-index: 30; max-height: 220px; overflow-y: auto;
+          position: absolute; left: 0; right: 0; top: 70px; background: #fffdf6;
+          border: 1px solid #ecc672; border-radius: 12px; box-shadow: 0 12px 28px rgba(138, 74, 0, 0.16);
+          z-index: 30; max-height: 220px; overflow-y: auto;
         }
         .dropdown button {
           width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #faecc8;
@@ -1580,17 +1869,37 @@ export default function Home() {
         .dropdown small { color: #8c5200; font-size: 11px; }
         .searching { padding: 10px 12px; font-size: 12px; color: #c45a00; }
         .error { background: #fff0ec; color: #a64432; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; }
+        .saveToast { background: #fff2cc; border: 1px solid #e8b84b; color: #4a2e14; padding: 9px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; font-weight: 600; }
         .primaryBtn {
           width: 100%; height: 50px; border: 0; border-radius: 14px;
-          background: linear-gradient(90deg, #ffd000, #ff8800);
-          color: #2d1704; font-size: 15px; font-weight: 800; cursor: pointer;
-          box-shadow: 0 6px 18px rgba(255, 136, 0, 0.25);
+          background: linear-gradient(90deg, #ffd000, #ff8800); color: #2d1704;
+          font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 18px rgba(255, 136, 0, 0.25);
         }
         .primaryBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .actionRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
         .ghostSampleBtn {
-          width: 100%; margin-top: 10px; height: 40px;
-          border: 1px solid #e8b84b; border-radius: 12px;
+          height: 40px; border: 1px solid #e8b84b; border-radius: 12px;
           background: #fff9ea; color: #7a4b1a; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .fullWidth { width: 100%; margin-top: 8px; }
+
+        .savedDrawer {
+          margin-top: 14px; padding: 12px; border: 1px solid #ecc672;
+          border-radius: 14px; background: #fff9ea;
+        }
+        .savedItem {
+          display: flex; align-items: center; gap: 8px;
+          padding: 8px 0; border-bottom: 1px solid #f2d593;
+        }
+        .savedItem:last-child { border-bottom: 0; }
+        .savedLoadBtn {
+          flex: 1; display: flex; flex-direction: column; align-items: flex-start;
+          border: 0; background: transparent; color: #3d2208; cursor: pointer; text-align: left;
+        }
+        .savedLoadBtn span { font-size: 11px; color: #7a4b1a; }
+        .delBtn {
+          width: 28px; height: 28px; border-radius: 50%; border: 1px solid #e8b84b;
+          background: #fffdf6; color: #a64432; font-weight: 800; cursor: pointer;
         }
 
         .segmentedBar {
@@ -1598,8 +1907,8 @@ export default function Home() {
           border: 1px solid #e8b84b; border-radius: 10px; background: #fff9ea;
         }
         .segmentedBar button {
-          flex: 1 0 auto; padding: 10px 12px; border: 0; border-right: 1px solid #f2d593;
-          background: transparent; color: #4a2e14; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+          flex: 1 0 auto; padding: 10px 10px; border: 0; border-right: 1px solid #f2d593;
+          background: transparent; color: #4a2e14; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
         }
         .segmentedBar button:last-child { border-right: 0; }
         .segActive { background: linear-gradient(90deg, #ffd000, #ff9900) !important; color: #2d1704 !important; font-weight: 800 !important; }
@@ -1629,13 +1938,16 @@ export default function Home() {
         .outlineYellow { border: 1.5px solid #ff9900; color: #3d2208; background: #fff4d1; }
         .outlineMuted { border: 1px solid #d9b56c; color: #7a4b1a; }
 
-        .tableWrap { border: 1px solid #ecc672; border-radius: 12px; overflow: hidden; background: #fffdf6; }
-        .kTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .tableWrap { border: 1px solid #ecc672; border-radius: 12px; overflow-x: auto; background: #fffdf6; }
+        .kTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .kTable thead tr { background: linear-gradient(90deg, #ffe38a, #ffd073); }
-        .kTable th { padding: 11px 6px; font-size: 12px; font-weight: 800; color: #3d2208; text-align: center; border-bottom: 1px solid #e8b84b; }
-        .kTable td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #faecc8; color: #3d2208; }
+        .kTable th { padding: 10px 6px; font-size: 11.5px; font-weight: 800; color: #3d2208; text-align: center; border-bottom: 1px solid #e8b84b; white-space: nowrap; }
+        .kTable td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #faecc8; color: #3d2208; white-space: nowrap; }
         .kTable tr:last-child td { border-bottom: 0; }
         .rDot { font-size: 9px; margin-left: 2px; color: #c23616; font-weight: 800; }
+
+        .badgeStrong { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #ffe38a; color: #3d2208; font-size: 10.5px; font-weight: 800; }
+        .badgeSoft { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #f6ead0; color: #7a4b1a; font-size: 10.5px; font-weight: 700; }
 
         .pad { padding: 16px 14px; }
         .infoGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
@@ -1671,7 +1983,7 @@ export default function Home() {
         .reportCard { margin-top: 12px; padding: 16px; border: 1px solid #ecc672; border-radius: 14px; background: #fff9ea; font-size: 14px; line-height: 1.6; }
 
         @media print {
-          .topHeader, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn {
+          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer {
             display: none !important;
           }
           .shell { background: #fff !important; }
