@@ -297,15 +297,31 @@ const S: Record<string, React.CSSProperties> = {
     overflow: "hidden",
   },
   dtRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 10,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.85fr)",
+    columnGap: 12,
+    rowGap: 10,
+    marginBottom: 12,
+    alignItems: "start",
   },
   dtCol: {
-    flex: "1 1 140px",
     minWidth: 0,
+    width: "100%",
+    overflow: "hidden",
+  },
+  dtInput: {
+    width: "100%",
     maxWidth: "100%",
+    boxSizing: "border-box",
+    minWidth: 0,
+    height: 40,
+    borderRadius: 10,
+    border: "1px solid #E2BE68",
+    backgroundColor: "#FFFDF8",
+    padding: "0 8px",
+    fontSize: 12.5,
+    color: "#2C1E12",
+    outline: "none",
   },
   input: {
     width: "100%",
@@ -431,7 +447,7 @@ export default function KundaliMatchingPage() {
           <label style={S.label}>{lang === "hi" ? "जन्म तिथि" : "Date of Birth"}</label>
           <input
             type="date"
-            style={S.input}
+            style={S.dtInput}
             value={data.dob}
             onChange={(e) => setData({ ...data, dob: e.target.value })}
           />
@@ -440,7 +456,7 @@ export default function KundaliMatchingPage() {
           <label style={S.label}>{lang === "hi" ? "जन्म समय" : "Time of Birth"}</label>
           <input
             type="time"
-            style={S.input}
+            style={S.dtInput}
             value={data.time}
             onChange={(e) => setData({ ...data, time: e.target.value })}
           />
