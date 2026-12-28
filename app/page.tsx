@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /* =========================================================================
@@ -1463,6 +1464,26 @@ export default function Home() {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   }
 
+  const pdfCharts = useMemo(() => {
+    if (!result) return null;
+    const d1Buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    result.planets.forEach((p) => {
+      const hIdx = (p.signIdx - result.lagnaSignIdx + 12) % 12;
+      d1Buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+    });
+    d1Buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
+
+    const d9Buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    result.planets.forEach((p) => {
+      const hIdx = (p.d9SignIdx - result.lagnaD9SignIdx + 12) % 12;
+      d9Buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+    });
+    d9Buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
+
+    const kp = buildKPChartData(result);
+    return { d1Buckets, d9Buckets, kpCuspBuckets: kp.northCuspBuckets };
+  }, [result]);
+
   return (
     <div className="shell">
       <div className="appFrame">
@@ -1481,7 +1502,7 @@ export default function Home() {
             {result && <span className="subName">{result.name}</span>}
           </div>
 
-          <button type="button" className="circleBtn" onClick={() => window.print()} aria-label="Print Kundli" title="Print">
+          <button type="button" className="circleBtn" onClick={() => window.print()} aria-label="Download PDF" title="Download PDF">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 6 2 18 2 18 9" />
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
@@ -1521,10 +1542,8 @@ export default function Home() {
               </div>
               <div className="dobRow">
                 <select
-                  id="dob-day"
-                  aria-label="Birth day"
-                  value={dobParts.day}
-                  onChange={(e) => setDobPart("day", e.target.value)}
+                  id="dob-day" aria-label="Birth day"
+                  value={dobParts.day} onChange={(e) => setDobPart("day", e.target.value)}
                 >
                   <option value="">DD</option>
                   {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => (
@@ -1533,8 +1552,7 @@ export default function Home() {
                 </select>
                 <select
                   aria-label="Birth month"
-                  value={dobParts.month}
-                  onChange={(e) => setDobPart("month", e.target.value)}
+                  value={dobParts.month} onChange={(e) => setDobPart("month", e.target.value)}
                 >
                   <option value="">Month</option>
                   {MONTHS_SHORT.map((mLabel, i) => {
@@ -1544,8 +1562,7 @@ export default function Home() {
                 </select>
                 <select
                   aria-label="Birth year"
-                  value={dobParts.year}
-                  onChange={(e) => setDobPart("year", e.target.value)}
+                  value={dobParts.year} onChange={(e) => setDobPart("year", e.target.value)}
                 >
                   <option value="">YYYY</option>
                   {Array.from({ length: 127 }, (_, i) => String(2026 - i)).map((y) => (
@@ -1671,6 +1688,7 @@ export default function Home() {
           <main className="dashboard">
             <div className="localSaveBar">
               <button type="button" className="smallGoldBtn" onClick={saveCurrentLocally}>Save Locally</button>
+              <button type="button" className="smallGoldBtn" onClick={() => window.print()}>Download PDF</button>
               {saveToast && <span className="saveInlineMsg">{saveToast}</span>}
             </div>
 
@@ -2140,6 +2158,119 @@ export default function Home() {
             )}
           </main>
         )}
+
+        {/* ================= MAUKSH BRANDED PRINT / PDF SHEET ================= */}
+        {result && pdfCharts && (
+          <section className="maukshPrintSheet" aria-hidden="true">
+            <div className="pdfHeader">
+              <div>
+                <div className="pdfBrand">MAUKSH</div>
+                <div className="pdfSub">mauksh.com · @maukshdotcom · Janam Kundli Report</div>
+              </div>
+              <div className="pdfMeta">
+                <strong>{result.name}</strong>
+                <div>{result.dob} · {result.tobDisplay}</div>
+                <div>{result.placeName} · {result.ayanamsaName}</div>
+              </div>
+            </div>
+
+            <div className="pdfSection">
+              <div className="pdfSectionTitle">Panchang &amp; Diagnostics</div>
+              <div className="pdfInfoStrip">
+                <span>Vara: <strong>{result.vara}</strong></span>
+                <span>Tithi: <strong>{result.tithi}</strong></span>
+                <span>Yoga: <strong>{result.yoga}</strong></span>
+                <span>Karana: <strong>{result.karana}</strong></span>
+                <span>Nakshatra: <strong>{result.moonNakshatra} ({result.moonPada})</strong></span>
+                <span>UTC: <strong>{result.utcIso}</strong></span>
+              </div>
+            </div>
+
+            <div className="pdfSection">
+              <div className="pdfSectionTitle">Core Charts</div>
+              <div className="pdfChartsGrid">
+                <div>
+                  <div className="pdfChartCaption">Lagna (D1)</div>
+                  <NorthIndianChart lagnaSignIdx={result.lagnaSignIdx} buckets={pdfCharts.d1Buckets} />
+                </div>
+                <div>
+                  <div className="pdfChartCaption">Navamsa (D9)</div>
+                  <NorthIndianChart lagnaSignIdx={result.lagnaD9SignIdx} buckets={pdfCharts.d9Buckets} />
+                </div>
+                <div>
+                  <div className="pdfChartCaption">KP Bhav Chalit</div>
+                  <NorthIndianChart
+                    lagnaSignIdx={result.kpLagnaSignIdx}
+                    buckets={pdfCharts.kpCuspBuckets}
+                    houseLabels={result.kpCuspRows.map((c) => `C${c.cusp}`)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pdfSection">
+              <div className="pdfSectionTitle">Planets &amp; KP Significators</div>
+              <table className="pdfTable">
+                <thead>
+                  <tr><th>Graha</th><th>Sign</th><th>Deg</th><th>House</th><th>Cusp</th><th>Star</th><th>Sub</th></tr>
+                </thead>
+                <tbody>
+                  {result.kpPlanets.map((p) => (
+                    <tr key={p.key}>
+                      <td>{p.name}</td>
+                      <td>{p.signName}</td>
+                      <td>{formatDMS(p.degInSign)}</td>
+                      <td>{p.house}</td>
+                      <td>{p.kpCusp}</td>
+                      <td>{p.nakshatraLordAbbr}</td>
+                      <td>{p.subLordAbbr}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pdfSection pdfTwoCol">
+              <div>
+                <div className="pdfSectionTitle">Shadbala (Virupas)</div>
+                <table className="pdfTable">
+                  <thead>
+                    <tr><th>Graha</th><th>Total</th><th>Ratio</th></tr>
+                  </thead>
+                  <tbody>
+                    {result.shadbala.map((s) => (
+                      <tr key={s.name}>
+                        <td>{s.name}</td>
+                        <td>{Math.round(s.totalRupas * 60)}</td>
+                        <td>{s.ratio.toFixed(2)}x</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <div className="pdfSectionTitle">Mahadasha Timeline</div>
+                <table className="pdfTable">
+                  <thead>
+                    <tr><th>Lord</th><th>End</th></tr>
+                  </thead>
+                  <tbody>
+                    {result.dashas.slice(0, 7).map((d) => (
+                      <tr key={d.lord}>
+                        <td>{d.lord}</td>
+                        <td>{fmtDate(d.end)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="pdfFooter">
+              100% Browser-Side · Zero Server Storage · SAV Total: {result.ashtakSets.Sav.reduce((a, b) => a + b, 0)} · Jyotish for self-awareness.
+            </div>
+          </section>
+        )}
       </div>
 
       <style jsx>{`
@@ -2178,7 +2309,7 @@ export default function Home() {
         }
 
         .localSaveBar {
-          display: flex; align-items: center; gap: 10px;
+          display: flex; align-items: center; gap: 8px;
           padding: 10px 14px 0; flex-wrap: wrap;
         }
         .smallGoldBtn {
@@ -2361,16 +2492,44 @@ export default function Home() {
         .dashaDates { font-size: 11.5px; color: #7a5226; }
         .reportCard { margin-top: 10px; padding: 15px; border: 1px solid #edd28c; border-radius: 12px; background: #fffaf0; font-size: 14px; line-height: 1.6; }
 
+        .maukshPrintSheet { display: none; }
+
         @media print {
-          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .modeToggleBar, .kpToolbar, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
+          body {
+            background: #fffdf8 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .tabContent, .formBody {
             display: none !important;
           }
           .shell { background: #fff !important; }
-          .appFrame { box-shadow: none !important; border: 0 !important; max-width: 100% !important; }
+          .appFrame { max-width: 100% !important; border: 0 !important; box-shadow: none !important; }
+          .maukshPrintSheet {
+            display: block !important;
+            padding: 16px;
+            color: #3d2208;
+            background: #fffdf8;
+          }
+          .pdfHeader {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #e5bd5d; padding-bottom: 10px; margin-bottom: 12px;
+          }
+          .pdfBrand { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; color: #3d2208; }
+          .pdfSub { font-size: 10.5px; color: #7a5226; }
+          .pdfMeta { font-size: 11px; color: #5c3708; text-align: right; }
+          .pdfSection { margin-top: 12px; break-inside: avoid; }
+          .pdfSectionTitle { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #8c5200; margin-bottom: 6px; }
+          .pdfInfoStrip { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; background: #fff6dc; border: 1px solid #edd28c; border-radius: 8px; padding: 8px 10px; }
+          .pdfChartsGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+          .pdfChartCaption { font-size: 10.5px; font-weight: 700; text-align: center; margin-bottom: 4px; color: #3d2208; }
+          .pdfTable { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+          .pdfTable th { background: #fff2c7; border: 1px solid #e8c776; padding: 5px; text-align: center; }
+          .pdfTable td { border: 1px solid #f2dfb0; padding: 4.5px; text-align: center; }
+          .pdfTwoCol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+          .pdfFooter { margin-top: 14px; padding-top: 8px; border-top: 1px solid #edd28c; font-size: 10px; color: #7a5226; text-align: center; }
         }
       `}</style>
     </div>
   );
 }
-
-
