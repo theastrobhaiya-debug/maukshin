@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 interface CityPreset {
   id: string;
   en: string;
   hi: string;
+  lat: number;
+  lon: number;
+  tzOffset: number;
+}
+
+interface PlaceResult {
+  label: string;
   lat: number;
   lon: number;
   tzOffset: number;
@@ -259,6 +266,144 @@ function calculateAshtakoota(
   return { rows, total, nadiDosha: nadiScore === 0, bhakootDosha: bhakootScore === 0 };
 }
 
+// Inline live city search using OpenStreetMap Nominatim + preset fallback
+function PlaceSearchInput({
+  value,
+  lang,
+  placeholder,
+  inputStyle,
+  onChangeText,
+  onSelectPlace,
+}: {
+  value: string;
+  lang: "en" | "hi";
+  placeholder: string;
+  inputStyle: React.CSSProperties;
+  onChangeText: (text: string) => void;
+  onSelectPlace: (place: PlaceResult) => void;
+}) {
+  const [results, setResults] = useState<PlaceResult[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(
+          trimmed
+        )}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error("lookup failed");
+        const raw: Array<{ display_name: string; lat: string; lon: string }> = await res.json();
+        const mapped: PlaceResult[] = raw.map((item) => {
+          const lon = Number(item.lon);
+          const tzOffset = item.display_name.includes("India") ? 5.5 : Math.round(lon / 15);
+          return {
+            label: item.display_name,
+            lat: Number(item.lat),
+            lon,
+            tzOffset,
+          };
+        });
+        setResults(mapped);
+      } catch {
+        // Offline / rate-limit fallback to local city presets
+        const fallback = CITY_PRESETS.filter(
+          (c) =>
+            c.en.toLowerCase().includes(trimmed.toLowerCase()) ||
+            c.hi.toLowerCase().includes(trimmed.toLowerCase())
+        ).map((c) => ({
+          label: c[lang],
+          lat: c.lat,
+          lon: c.lon,
+          tzOffset: c.tzOffset,
+        }));
+        setResults(fallback);
+      } finally {
+        setLoading(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [value, lang]);
+
+  return (
+    <div style={{ position: "relative" }}>
+      <input
+        style={inputStyle}
+        value={value}
+        placeholder={placeholder}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 200)}
+        onChange={(e) => {
+          onChangeText(e.target.value);
+          setOpen(true);
+        }}
+      />
+      {loading && (
+        <div style={{ fontSize: 11, color: "#8A6A41", marginTop: 4 }}>
+          {lang === "hi" ? "शहर खोज रहे हैं..." : "Searching city..."}
+        </div>
+      )}
+      {open && results.length > 0 && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            right: 0,
+            zIndex: 40,
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #DFC07E",
+            borderRadius: 12,
+            boxShadow: "0 14px 28px rgba(44, 29, 17, 0.16)",
+            maxHeight: 220,
+            overflowY: "auto",
+          }}
+        >
+          {results.map((item) => (
+            <button
+              key={`${item.label}-${item.lat}-${item.lon}`}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onSelectPlace(item);
+                setOpen(false);
+              }}
+              style={{
+                display: "block",
+                width: "100%",
+                textAlign: "left",
+                padding: "10px 12px",
+                border: "none",
+                borderBottom: "1px solid #F4E6C3",
+                backgroundColor: "transparent",
+                color: "#2C1D11",
+                fontSize: 12.5,
+                lineHeight: 1.35,
+                cursor: "pointer",
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const S: Record<string, React.CSSProperties> = {
   page: {
     minHeight: "100vh",
@@ -294,7 +439,7 @@ const S: Record<string, React.CSSProperties> = {
     padding: 16,
     boxShadow: "0 10px 26px rgba(86, 52, 14, 0.06)",
     minWidth: 0,
-    overflow: "hidden",
+    overflow: "visible",
   },
   dtRow: {
     display: "grid",
@@ -394,25 +539,10 @@ export default function KundaliMatchingPage() {
     setReport({ boyChart, girlChart, milan: calculateAshtakoota(boyChart, girlChart, lang) });
   };
 
-  const handlePlaceChange = (
-    value: string,
-    setData: React.Dispatch<React.SetStateAction<PersonBirth>>
-  ) => {
-    const matched = CITY_PRESETS.find(
-      (c) => c.en.toLowerCase() === value.toLowerCase() || c.hi === value
-    );
-    setData((prev) => ({
-      ...prev,
-      place: value,
-      ...(matched ? { lat: matched.lat, lon: matched.lon, tzOffset: matched.tzOffset } : {}),
-    }));
-  };
-
   const renderPersonForm = (
     accent: string,
     badge: string,
     title: string,
-    listId: string,
     data: PersonBirth,
     setData: React.Dispatch<React.SetStateAction<PersonBirth>>
   ) => (
@@ -478,18 +608,22 @@ export default function KundaliMatchingPage() {
 
       <div style={{ marginBottom: 8 }}>
         <label style={S.label}>{lang === "hi" ? "जन्म स्थान" : "Place of Birth"}</label>
-        <input
-          list={listId}
-          style={S.input}
+        <PlaceSearchInput
           value={data.place}
-          onChange={(e) => handlePlaceChange(e.target.value, setData)}
-          placeholder={lang === "hi" ? "शहर चुनें या लिखें" : "Select or type city"}
+          lang={lang}
+          inputStyle={S.input}
+          placeholder={lang === "hi" ? "शहर खोजें (जैसे जयपुर, देहरादून)" : "Search city (e.g. Jaipur, Dehradun)"}
+          onChangeText={(text) => setData({ ...data, place: text })}
+          onSelectPlace={(item) =>
+            setData({
+              ...data,
+              place: item.label,
+              lat: item.lat,
+              lon: item.lon,
+              tzOffset: item.tzOffset,
+            })
+          }
         />
-        <datalist id={listId}>
-          {CITY_PRESETS.map((city) => (
-            <option key={city.id} value={city[lang]} />
-          ))}
-        </datalist>
         <div style={{ fontSize: 11, color: "#8A6A41", marginTop: 5 }}>
           UTC{data.tzOffset >= 0 ? `+${data.tzOffset}` : data.tzOffset} · {data.lat.toFixed(2)}°N, {data.lon.toFixed(2)}°E
         </div>
@@ -612,8 +746,8 @@ export default function KundaliMatchingPage() {
 
         <form onSubmit={runMatch}>
           <div style={S.grid}>
-            {renderPersonForm("#D99B26", "P1", lang === "hi" ? "वर (लड़का)" : "Partner 1 (Boy)", "cities-boy", boy, setBoy)}
-            {renderPersonForm("#C2410C", "P2", lang === "hi" ? "वधू (लड़की)" : "Partner 2 (Girl)", "cities-girl", girl, setGirl)}
+            {renderPersonForm("#D99B26", "P1", lang === "hi" ? "वर (लड़का)" : "Partner 1 (Boy)", boy, setBoy)}
+            {renderPersonForm("#C2410C", "P2", lang === "hi" ? "वधू (लड़की)" : "Partner 2 (Girl)", girl, setGirl)}
           </div>
           <div style={{ textAlign: "center", marginTop: 16 }}>
             <button type="submit" style={S.btn}>
