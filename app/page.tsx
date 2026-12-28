@@ -56,6 +56,7 @@ type SavedBirthProfile = {
   lng: number;
   tz: number;
   ayanamsa: string;
+  kpCuspOffsetDeg?: number;
 };
 
 type PlanetRow = {
@@ -168,6 +169,7 @@ type KundaliResult = {
   planets: PlanetRow[];
   kpLagnaSignIdx: number;
   kpAscLon: number;
+  rawKpCusps: number[];
   kpCusps: number[];
   kpCuspRows: CuspRow[];
   kpPlanets: PlanetRow[];
@@ -487,14 +489,15 @@ function raToTropicalLon(raDeg: number, epsDeg: number): number {
   return norm360(Math.atan2(Math.sin(ra) * Math.cos(eps), Math.cos(ra)) * RAD2DEG);
 }
 
-function solvePlacidusCusp(
+function solvePlacidusCuspSafe(
   ramcDeg: number, latDeg: number, epsDeg: number, frac: number, isNight: boolean
 ): number {
   const phi = latDeg * DEG2RAD;
   const eps = epsDeg * DEG2RAD;
-  let lon = norm360(ramcDeg + frac * 90);
-  for (let i = 0; i < 16; i++) {
-    const decl = Math.asin(Math.max(-1, Math.min(1, Math.sin(eps) * Math.sin(lon * DEG2RAD))));
+  let lon = norm360(ramcDeg + (isNight ? 180 : 0) + (frac - 0.5) * 60);
+
+  for (let i = 0; i < 24; i++) {
+    const decl = Math.asin(Math.max(-0.999, Math.min(0.999, Math.sin(eps) * Math.sin(lon * DEG2RAD))));
     const tanProd = Math.max(-0.995, Math.min(0.995, Math.tan(phi) * Math.tan(decl)));
     const ad = Math.acos(tanProd) * RAD2DEG;
     const dsa = isNight ? 180 - ad : ad;
@@ -502,11 +505,9 @@ function solvePlacidusCusp(
       ? norm360(ramcDeg + 180 - (1 - frac) * dsa)
       : norm360(ramcDeg + frac * dsa);
     const nextLon = raToTropicalLon(targetRa, epsDeg);
-    if (Math.abs(shortestAngleDiff(nextLon, lon)) < 1e-5) {
-      lon = nextLon;
-      break;
-    }
-    lon = nextLon;
+    const delta = shortestAngleDiff(nextLon, lon);
+    lon = norm360(lon + delta * 0.85);
+    if (Math.abs(delta) < 1e-5) break;
   }
   return lon;
 }
@@ -519,10 +520,10 @@ function computeKPCuspsSidereal(jd: number, latDeg: number, lngDeg: number, ayan
   const desc = norm360(asc + 180);
   const ic = norm360(mc + 180);
 
-  const c11 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, false) - ayanDeg);
-  const c12 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, false) - ayanDeg);
-  const c2 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, true) - ayanDeg);
-  const c3 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, true) - ayanDeg);
+  const c11 = norm360(solvePlacidusCuspSafe(ramc, latDeg, eps, 1 / 3, false) - ayanDeg);
+  const c12 = norm360(solvePlacidusCuspSafe(ramc, latDeg, eps, 2 / 3, false) - ayanDeg);
+  const c2 = norm360(solvePlacidusCuspSafe(ramc, latDeg, eps, 1 / 3, true) - ayanDeg);
+  const c3 = norm360(solvePlacidusCuspSafe(ramc, latDeg, eps, 2 / 3, true) - ayanDeg);
 
   return [
     asc, c2, c3, ic,
@@ -531,6 +532,24 @@ function computeKPCuspsSidereal(jd: number, latDeg: number, lngDeg: number, ayan
     norm360(c2 + 180), norm360(c3 + 180),
     mc, c11, c12,
   ];
+}
+
+function buildCuspRows(cusps: number[]): CuspRow[] {
+  return cusps.map((deg, i) => {
+    const sIdx = Math.floor(deg / 30);
+    const nakIdx = Math.floor(deg / (360 / 27));
+    const starLord = DASHA_LORDS[nakIdx % 9];
+    const subLord = getKPSubLord(deg);
+    return {
+      cusp: i + 1,
+      degree: Number(deg.toFixed(2)),
+      signIdx: sIdx,
+      signName: SIGNS[sIdx],
+      signLordAbbr: LORD_ABBR[SIGN_LORDS[sIdx]],
+      starLordAbbr: LORD_ABBR[starLord],
+      subLordAbbr: LORD_ABBR[subLord],
+    };
+  });
 }
 
 function getKPHouseForLon(lon: number, cusps: number[]): number {
@@ -1066,6 +1085,7 @@ export default function Home() {
   const abortRef = useRef<AbortController | null>(null);
 
   const [ayanamsa, setAyanamsa] = useState("Lahiri");
+  const [kpCuspOffsetDeg, setKpCuspOffsetDeg] = useState(0);
 
   const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
@@ -1128,7 +1148,8 @@ export default function Home() {
       savedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
       name: name.trim(),
       dob, tobHour, tobMin, tobSec, tobAmPm,
-      placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz, ayanamsa,
+      placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz,
+      ayanamsa, kpCuspOffsetDeg,
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
     persistProfiles(next);
@@ -1140,7 +1161,9 @@ export default function Home() {
     setName(p.name); setDob(p.dob);
     setTobHour(p.tobHour); setTobMin(p.tobMin); setTobSec(p.tobSec); setTobAmPm(p.tobAmPm);
     setPlaceQuery(p.placeQuery); setSelectedLat(p.lat); setSelectedLng(p.lng); setSelectedTz(p.tz);
-    setAyanamsa(p.ayanamsa); setShowSavedDrawer(false); setError("");
+    setAyanamsa(p.ayanamsa);
+    setKpCuspOffsetDeg(p.kpCuspOffsetDeg ?? 0);
+    setShowSavedDrawer(false); setError("");
   }
 
   function deleteSavedProfile(id: string) {
@@ -1207,6 +1230,28 @@ export default function Home() {
     setDropdownOpen(false);
   }
 
+  function buildResultWithOffset(
+    base: Omit<KundaliResult, "kpCusps" | "kpCuspRows" | "kpPlanets" | "planets" | "transitPlanets">,
+    jd: number,
+    nowJD: number,
+    offsetDeg: number
+  ): KundaliResult {
+    const kpCusps = base.rawKpCusps.map((c) => norm360(c + offsetDeg));
+    const kpCuspRows = buildCuspRows(kpCusps);
+    const planets = computePlanetsForJD(jd, base.ayanamsaName, base.lagnaSignIdx, kpCusps);
+    const kpPlanets = computePlanetsForJD(jd, "KP", base.kpLagnaSignIdx, kpCusps);
+    const transitPlanets = computePlanetsForJD(nowJD, base.ayanamsaName, base.lagnaSignIdx, kpCusps);
+
+    return {
+      ...base,
+      kpCusps,
+      kpCuspRows,
+      planets,
+      kpPlanets,
+      transitPlanets,
+    };
+  }
+
   function generate() {
     setError("");
     try {
@@ -1228,7 +1273,8 @@ export default function Home() {
       const kpAyan = getAyanamsa(jd, "KP");
       const kpAscLon = norm360(lagnaTropLon - kpAyan);
       const kpLagnaSignIdx = Math.floor(kpAscLon / 30);
-      const kpCusps = computeKPCuspsSidereal(jd, selectedLat, selectedLng, kpAyan);
+      const rawKpCusps = computeKPCuspsSidereal(jd, selectedLat, selectedLng, kpAyan);
+      const kpCusps = rawKpCusps.map((c) => norm360(c + kpCuspOffsetDeg));
 
       const planets = computePlanetsForJD(jd, ayanamsa, lagnaSignIdx, kpCusps);
       const kpPlanets = computePlanetsForJD(jd, "KP", kpLagnaSignIdx, kpCusps);
@@ -1254,20 +1300,6 @@ export default function Home() {
       const shadbala = computeShadbala(planets, hour24);
       const bhavBala = computeBhavBala(planets, lagnaSignIdx, shadbala);
 
-      const kpCuspRows: CuspRow[] = kpCusps.map((deg, i) => {
-        const sIdx = Math.floor(deg / 30);
-        const nakIdx = Math.floor(deg / (360 / 27));
-        const starLord = DASHA_LORDS[nakIdx % 9];
-        const subLord = getKPSubLord(deg);
-        return {
-          cusp: i + 1, degree: Number(deg.toFixed(2)),
-          signIdx: sIdx, signName: SIGNS[sIdx],
-          signLordAbbr: LORD_ABBR[SIGN_LORDS[sIdx]],
-          starLordAbbr: LORD_ABBR[starLord],
-          subLordAbbr: LORD_ABBR[subLord],
-        };
-      });
-
       const ascNakIdx = Math.floor(kpAscLon / (360 / 27));
       const ascSub = getKPSubLord(kpAscLon);
       const dayLord = VARA_LORDS[birthLocal.getDay()];
@@ -1291,8 +1323,9 @@ export default function Home() {
         moonNakshatra: moon.nakshatraName, moonPada: moon.pada,
         birthLocal, vara: VARAS[birthLocal.getDay()],
         tithi: TITHIS[tithiIdx] || TITHIS[0], yoga: YOGAS[yogaIdx] || YOGAS[0], karana,
-        planets, kpLagnaSignIdx, kpAscLon, kpCusps, kpCuspRows, kpPlanets, rulingPlanets,
-        transitPlanets, dashas,
+        planets, kpLagnaSignIdx, kpAscLon, rawKpCusps, kpCusps,
+        kpCuspRows: buildCuspRows(kpCusps),
+        kpPlanets, rulingPlanets, transitPlanets, dashas,
         ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
         shadbala, bhavBala,
       });
@@ -1301,6 +1334,26 @@ export default function Home() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not calculate Kundli.");
     }
+  }
+
+  function applyKpOffset(nextOffset: number) {
+    setKpCuspOffsetDeg(nextOffset);
+    if (!result) return;
+    const jd = computeJD(
+      result.birthLocal.getFullYear(),
+      result.birthLocal.getMonth() + 1,
+      result.birthLocal.getDate(),
+      result.birthLocal.getHours(),
+      result.birthLocal.getMinutes(),
+      result.birthLocal.getSeconds(),
+      result.tz
+    );
+    const now = new Date();
+    const nowJD = computeJD(
+      now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
+      now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds(), 0
+    );
+    setResult(buildResultWithOffset(result, jd, nowJD, nextOffset));
   }
 
   function loadSample() {
@@ -1722,6 +1775,17 @@ export default function Home() {
                       <button type="button" className={kpLabelMode === "Cusps" ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>
                         Cusps
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="rowBetween" style={{ marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
+                    <span className="coordText" style={{ margin: 0 }}>
+                      Cusp Calib: {kpCuspOffsetDeg >= 0 ? "+" : ""}{kpCuspOffsetDeg.toFixed(2)}°
+                    </span>
+                    <div className="divMiniToggle">
+                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 0.25).toFixed(2)))}>-0.25°</button>
+                      <button type="button" onClick={() => applyKpOffset(0)}>Reset</button>
+                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg + 0.25).toFixed(2)))}>+0.25°</button>
                     </div>
                   </div>
 
