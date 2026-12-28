@@ -2,7 +2,29 @@
 
 import React, { useState } from "react";
 
-// --- DATA TABLES ---
+interface CityPreset {
+  id: string;
+  en: string;
+  hi: string;
+  lat: number;
+  lon: number;
+  tzOffset: number;
+}
+
+const CITY_PRESETS: CityPreset[] = [
+  { id: "delhi", en: "New Delhi, India", hi: "नई दिल्ली, भारत", lat: 28.6139, lon: 77.209, tzOffset: 5.5 },
+  { id: "mumbai", en: "Mumbai, India", hi: "मुंबई, भारत", lat: 19.076, lon: 72.8777, tzOffset: 5.5 },
+  { id: "bengaluru", en: "Bengaluru, India", hi: "बेंगलुरु, भारत", lat: 12.9716, lon: 77.5946, tzOffset: 5.5 },
+  { id: "jaipur", en: "Jaipur, India", hi: "जयपुर, भारत", lat: 26.9124, lon: 75.7873, tzOffset: 5.5 },
+  { id: "dehradun", en: "Dehradun, India", hi: "देहरादून, भारत", lat: 30.3165, lon: 78.0322, tzOffset: 5.5 },
+  { id: "kolkata", en: "Kolkata, India", hi: "कोलकाता, भारत", lat: 22.5726, lon: 88.3639, tzOffset: 5.5 },
+  { id: "chennai", en: "Chennai, India", hi: "चेन्नई, भारत", lat: 13.0827, lon: 80.2707, tzOffset: 5.5 },
+  { id: "hyderabad", en: "Hyderabad, India", hi: "हैदराबाद, भारत", lat: 17.385, lon: 78.4867, tzOffset: 5.5 },
+  { id: "pune", en: "Pune, India", hi: "पुणे, भारत", lat: 18.5204, lon: 73.8567, tzOffset: 5.5 },
+  { id: "london", en: "London, UK", hi: "लंदन, यूके", lat: 51.5072, lon: -0.1276, tzOffset: 0 },
+  { id: "nyc", en: "New York, USA", hi: "न्यूयॉर्क, अमेरिका", lat: 40.7128, lon: -74.006, tzOffset: -5 },
+];
+
 const RASHIS = [
   { en: "Aries (Mesha)", hi: "मेष (Aries)" },
   { en: "Taurus (Vrishabha)", hi: "वृषभ (Taurus)" },
@@ -86,9 +108,12 @@ interface PersonBirth {
   name: string;
   dob: string;
   time: string;
+  place: string;
+  cityId: string;
   lat: number;
   lon: number;
-  tzOffset: number; // hours, e.g. 5.5 for IST
+  tzOffset: number;
+  showCoords: boolean;
 }
 
 const norm360 = (deg: number) => ((deg % 360) + 360) % 360;
@@ -118,14 +143,12 @@ function toJulianDay(dob: string, time: string, tzOffset: number): number {
   );
 }
 
-// Inline Lahiri Ayanamsa + tropical Moon, Mars & Ascendant approximation
 function computeChart(p: PersonBirth) {
   const jd = toJulianDay(p.dob || "2000-01-01", p.time || "12:00", p.tzOffset);
   const T = (jd - 2451545.0) / 36525.0;
   const yearsFrom2000 = (jd - 2451545.0) / 365.25;
   const ayanamsa = 23.85 + yearsFrom2000 * (50.29 / 3600);
 
-  // Tropical Moon longitude
   const L0 = norm360(218.3164477 + 481267.88123421 * T);
   const M = norm360(134.9633964 + 477198.8675055 * T);
   const Ms = norm360(357.5291092 + 35999.0502909 * T);
@@ -145,14 +168,11 @@ function computeChart(p: PersonBirth) {
   const rashiIndex = Math.floor(sidMoon / 30);
   const nakshatraIndex = Math.floor((sidMoon / 360) * 27);
 
-  // Tropical Mars longitude (mean + equation of center)
   const marsM = norm360(355.433 + 19140.2993 * T);
-  const tropMars =
-    marsM + 10.691 * Math.sin(deg2rad(marsM)) + 0.623 * Math.sin(deg2rad(2 * marsM));
+  const tropMars = marsM + 10.691 * Math.sin(deg2rad(marsM)) + 0.623 * Math.sin(deg2rad(2 * marsM));
   const sidMars = norm360(tropMars - ayanamsa);
   const marsRashi = Math.floor(sidMars / 30);
 
-  // Ascendant (Lagna)
   const gmst = norm360(280.46061837 + 360.98564736629 * (jd - 2451545.0));
   const lst = deg2rad(norm360(gmst + p.lon));
   const eps = deg2rad(23.439291 - 0.0130042 * T);
@@ -170,8 +190,7 @@ function computeChart(p: PersonBirth) {
   const manglikHouses = [1, 2, 4, 7, 8, 12];
   const isL = manglikHouses.includes(marsHouseFromLagna);
   const isM = manglikHouses.includes(marsHouseFromMoon);
-  const manglik: "no" | "anshik" | "yes" =
-    isL && isM ? "yes" : isL || isM ? "anshik" : "no";
+  const manglik: "no" | "anshik" | "yes" = isL && isM ? "yes" : isL || isM ? "anshik" : "no";
 
   return { sidMoon, rashiIndex, nakshatraIndex, lagnaRashi, marsHouseFromLagna, manglik };
 }
@@ -188,8 +207,7 @@ function calculateAshtakoota(
   const gVarna = RASHI_VARNA[girlChart.rashiIndex];
   const varnaScore = bVarna >= gVarna ? 1 : 0;
 
-  const vashyaScore =
-    RASHI_VASHYA[boyChart.rashiIndex] === RASHI_VASHYA[girlChart.rashiIndex] ? 2 : 1;
+  const vashyaScore = RASHI_VASHYA[boyChart.rashiIndex] === RASHI_VASHYA[girlChart.rashiIndex] ? 2 : 1;
 
   const d1 = (((girlChart.nakshatraIndex - boyChart.nakshatraIndex + 27) % 27) % 9) + 1;
   const d2 = (((boyChart.nakshatraIndex - girlChart.nakshatraIndex + 27) % 27) % 9) + 1;
@@ -243,19 +261,107 @@ function calculateAshtakoota(
 }
 
 const S: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", backgroundColor: "#FFFDF5", color: "#3B2A1A", padding: "24px 14px 56px", fontFamily: "system-ui, sans-serif" },
-  wrap: { maxWidth: 880, margin: "0 auto" },
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 16 },
-  card: { backgroundColor: "#FFFFFF", border: "1.5px solid #FCD34D", borderRadius: 16, padding: 18, boxShadow: "0 4px 14px rgba(180,83,9,0.06)" },
-  input: { width: "100%", boxSizing: "border-box", minWidth: 0, borderRadius: 10, border: "1px solid #EAB308", backgroundColor: "#FFFDF9", padding: "9px 11px", fontSize: 14, color: "#2C1E12" },
-  label: { display: "block", fontSize: 12, fontWeight: 600, color: "#6B533B", marginBottom: 4 },
-  btn: { padding: "13px 30px", borderRadius: 12, border: "none", background: "linear-gradient(90deg, #F59E0B, #EA580C)", color: "#FFF", fontSize: 15, fontWeight: 700, cursor: "pointer" },
+  page: {
+    minHeight: "100vh",
+    background: "linear-gradient(180deg, #FFFDF7 0%, #FDF6E4 100%)",
+    color: "#2C1E12",
+    padding: "20px 14px 64px",
+    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    overflowX: "clip",
+  },
+  wrap: { maxWidth: 920, margin: "0 auto", width: "100%" },
+  topBar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 20,
+    padding: "16px 18px",
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    border: "1px solid #F3DC9B",
+    boxShadow: "0 6px 20px rgba(92, 61, 20, 0.06)",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
+    gap: 16,
+  },
+  card: {
+    backgroundColor: "#FFFFFF",
+    border: "1px solid #F1D58A",
+    borderRadius: 18,
+    padding: 18,
+    boxShadow: "0 8px 24px rgba(92, 61, 20, 0.06)",
+    minWidth: 0,
+    overflow: "hidden",
+  },
+  dateGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 145px), 1fr))",
+    gap: 10,
+    marginBottom: 12,
+  },
+  input: {
+    width: "100%",
+    maxWidth: "100%",
+    boxSizing: "border-box",
+    minWidth: 0,
+    height: 42,
+    borderRadius: 11,
+    border: "1px solid #E2BE68",
+    backgroundColor: "#FFFDF8",
+    padding: "0 12px",
+    fontSize: 14,
+    color: "#2C1E12",
+    outline: "none",
+  },
+  label: {
+    display: "block",
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#6B4E2E",
+    marginBottom: 5,
+  },
+  btn: {
+    padding: "14px 32px",
+    borderRadius: 14,
+    border: "none",
+    background: "linear-gradient(135deg, #D99B26 0%, #B45309 100%)",
+    color: "#FFFDF7",
+    fontSize: 15,
+    fontWeight: 700,
+    letterSpacing: "0.02em",
+    cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(180, 83, 9, 0.24)",
+  },
 };
 
 export default function KundaliMatchingPage() {
   const [lang, setLang] = useState<"en" | "hi">("hi");
-  const [boy, setBoy] = useState<PersonBirth>({ name: "", dob: "1996-05-14", time: "10:30", lat: 28.6139, lon: 77.209, tzOffset: 5.5 });
-  const [girl, setGirl] = useState<PersonBirth>({ name: "", dob: "1998-09-22", time: "16:15", lat: 28.6139, lon: 77.209, tzOffset: 5.5 });
+  const [boy, setBoy] = useState<PersonBirth>({
+    name: "",
+    dob: "1996-05-14",
+    time: "10:30",
+    place: "New Delhi, India",
+    cityId: "delhi",
+    lat: 28.6139,
+    lon: 77.209,
+    tzOffset: 5.5,
+    showCoords: false,
+  });
+  const [girl, setGirl] = useState<PersonBirth>({
+    name: "",
+    dob: "1998-09-22",
+    time: "16:15",
+    place: "New Delhi, India",
+    cityId: "delhi",
+    lat: 28.6139,
+    lon: 77.209,
+    tzOffset: 5.5,
+    showCoords: false,
+  });
   const [report, setReport] = useState<{
     boyChart: ReturnType<typeof computeChart>;
     girlChart: ReturnType<typeof computeChart>;
@@ -269,64 +375,242 @@ export default function KundaliMatchingPage() {
     setReport({ boyChart, girlChart, milan: calculateAshtakoota(boyChart, girlChart, lang) });
   };
 
-  const renderPersonForm = (title: string, data: PersonBirth, setData: React.Dispatch<React.SetStateAction<PersonBirth>>) => (
+  const applyCityPreset = (
+    cityId: string,
+    setData: React.Dispatch<React.SetStateAction<PersonBirth>>
+  ) => {
+    const preset = CITY_PRESETS.find((c) => c.id === cityId);
+    if (!preset) return;
+    setData((prev) => ({
+      ...prev,
+      cityId: preset.id,
+      place: preset[lang],
+      lat: preset.lat,
+      lon: preset.lon,
+      tzOffset: preset.tzOffset,
+    }));
+  };
+
+  const renderPersonForm = (
+    badge: string,
+    title: string,
+    data: PersonBirth,
+    setData: React.Dispatch<React.SetStateAction<PersonBirth>>
+  ) => (
     <div style={S.card}>
-      <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#78350F" }}>{title}</h2>
-      <div style={{ marginBottom: 10 }}>
-        <label style={S.label}>{lang === "hi" ? "पूरा नाम" : "Full Name"}</label>
-        <input style={S.input} value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })} placeholder={title} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#4A2E14" }}>{title}</h2>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: "4px 10px",
+            borderRadius: 999,
+            backgroundColor: "#FEF3C7",
+            color: "#92400E",
+          }}
+        >
+          {badge}
+        </span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+
+      <div style={{ marginBottom: 12 }}>
+        <label style={S.label}>{lang === "hi" ? "पूरा नाम" : "Full Name"}</label>
+        <input
+          style={S.input}
+          value={data.name}
+          onChange={(e) => setData({ ...data, name: e.target.value })}
+          placeholder={lang === "hi" ? "नाम दर्ज करें" : "Enter full name"}
+        />
+      </div>
+
+      <div style={S.dateGrid}>
         <div style={{ minWidth: 0 }}>
           <label style={S.label}>{lang === "hi" ? "जन्म तिथि" : "Date of Birth"}</label>
-          <input type="date" style={S.input} value={data.dob} onChange={(e) => setData({ ...data, dob: e.target.value })} />
+          <input
+            type="date"
+            style={S.input}
+            value={data.dob}
+            onChange={(e) => setData({ ...data, dob: e.target.value })}
+          />
         </div>
         <div style={{ minWidth: 0 }}>
           <label style={S.label}>{lang === "hi" ? "जन्म समय" : "Time of Birth"}</label>
-          <input type="time" style={S.input} value={data.time} onChange={(e) => setData({ ...data, time: e.target.value })} />
+          <input
+            type="time"
+            style={S.input}
+            value={data.time}
+            onChange={(e) => setData({ ...data, time: e.target.value })}
+          />
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-        <div style={{ minWidth: 0 }}>
-          <label style={S.label}>Lat</label>
-          <input type="number" step="0.0001" style={S.input} value={data.lat} onChange={(e) => setData({ ...data, lat: Number(e.target.value) })} />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <label style={S.label}>Lon</label>
-          <input type="number" step="0.0001" style={S.input} value={data.lon} onChange={(e) => setData({ ...data, lon: Number(e.target.value) })} />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <label style={S.label}>TZ (hrs)</label>
-          <input type="number" step="0.5" style={S.input} value={data.tzOffset} onChange={(e) => setData({ ...data, tzOffset: Number(e.target.value) })} />
-        </div>
+
+      <div style={{ marginBottom: 10 }}>
+        <label style={S.label}>{lang === "hi" ? "जन्म स्थान (शहर चुनें या लिखें)" : "Place of Birth"}</label>
+        <select
+          style={{ ...S.input, marginBottom: 8 }}
+          value={data.cityId}
+          onChange={(e) => applyCityPreset(e.target.value, setData)}
+        >
+          {CITY_PRESETS.map((city) => (
+            <option key={city.id} value={city.id}>
+              {city[lang]}
+            </option>
+          ))}
+        </select>
+        <input
+          style={S.input}
+          value={data.place}
+          onChange={(e) => setData({ ...data, place: e.target.value })}
+          placeholder={lang === "hi" ? "जन्म शहर / जिला" : "City, State, Country"}
+        />
       </div>
+
+      <button
+        type="button"
+        onClick={() => setData({ ...data, showCoords: !data.showCoords })}
+        style={{
+          background: "none",
+          border: "none",
+          padding: 0,
+          fontSize: 12,
+          fontWeight: 700,
+          color: "#92400E",
+          cursor: "pointer",
+          textDecoration: "underline",
+        }}
+      >
+        {data.showCoords
+          ? lang === "hi"
+            ? "निर्देशांक छिपाएं"
+            : "Hide coordinates"
+          : lang === "hi"
+          ? "अक्षांश, देशांतर व समय क्षेत्र बदलें"
+          : "Edit lat, lon & timezone"}
+      </button>
+
+      {data.showCoords && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: 8,
+            marginTop: 10,
+            paddingTop: 10,
+            borderTop: "1px dashed #EAD397",
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <label style={S.label}>Lat</label>
+            <input
+              type="number"
+              step="0.0001"
+              style={S.input}
+              value={data.lat}
+              onChange={(e) => setData({ ...data, lat: Number(e.target.value) })}
+            />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <label style={S.label}>Lon</label>
+            <input
+              type="number"
+              step="0.0001"
+              style={S.input}
+              value={data.lon}
+              onChange={(e) => setData({ ...data, lon: Number(e.target.value) })}
+            />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <label style={S.label}>TZ (hrs)</label>
+            <input
+              type="number"
+              step="0.5"
+              style={S.input}
+              value={data.tzOffset}
+              onChange={(e) => setData({ ...data, tzOffset: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
+
+  const verdict = report
+    ? report.milan.total >= 28
+      ? lang === "hi" ? "उत्तम मिलान" : "Excellent Match"
+      : report.milan.total >= 24
+      ? lang === "hi" ? "बहुत अच्छा मिलान" : "Very Good Match"
+      : report.milan.total >= 18
+      ? lang === "hi" ? "सामान्य / स्वीकार्य" : "Average Match"
+      : lang === "hi" ? "कम अंक — विस्तृत जांच करें" : "Low Score"
+    : "";
 
   return (
     <main style={S.page}>
       <div style={S.wrap}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "#B45309" }}>
-              {lang === "hi" ? "वैदिक अष्टकूट मिलान" : "VEDIC ASHTAKOOTA MILAN"}
+        <div style={S.topBar}>
+          <div style={{ minWidth: 0, flex: "1 1 260px" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: "#B45309" }}>
+              {lang === "hi" ? "मौक्ष · वैदिक अष्टकूट मिलान" : "MAUKSH · VEDIC ASHTAKOOTA MILAN"}
             </div>
-            <h1 style={{ margin: 0, fontSize: 28, color: "#2C1E12" }}>
-              {lang === "hi" ? "कुंडली मिलान (ऑटो गणना)" : "Kundali Matching (Auto-Calculated)"}
+            <h1 style={{ margin: "4px 0 4px", fontSize: 26, lineHeight: 1.2, fontWeight: 800, color: "#2C1E12" }}>
+              {lang === "hi" ? "कुंडली मिलान" : "Kundali Matching"}
             </h1>
+            <p style={{ margin: 0, fontSize: 13, color: "#6B533B" }}>
+              {lang === "hi"
+                ? "जन्म तिथि, समय और स्थान से चंद्र राशि, नक्षत्र, मंगल व 36 गुण मिलान।"
+                : "Auto-computes Moon sign, Nakshatra, Mangal status & 36-Guna score from birth details."}
+            </p>
           </div>
-          <div style={{ display: "inline-flex", borderRadius: 8, overflow: "hidden", border: "1px solid #F59E0B" }}>
-            <button type="button" onClick={() => setLang("en")} style={{ padding: "6px 12px", border: "none", cursor: "pointer", background: lang === "en" ? "#F59E0B" : "#FFF", color: lang === "en" ? "#FFF" : "#92400E", fontWeight: 700 }}>EN</button>
-            <button type="button" onClick={() => setLang("hi")} style={{ padding: "6px 12px", border: "none", cursor: "pointer", background: lang === "hi" ? "#F59E0B" : "#FFF", color: lang === "hi" ? "#FFF" : "#92400E", fontWeight: 700 }}>हिन्दी</button>
+
+          <div
+            style={{
+              display: "inline-flex",
+              borderRadius: 10,
+              overflow: "hidden",
+              border: "1px solid #D99B26",
+              flexShrink: 0,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              style={{
+                padding: "8px 14px",
+                border: "none",
+                cursor: "pointer",
+                background: lang === "en" ? "#B45309" : "#FFFDF8",
+                color: lang === "en" ? "#FFFFFF" : "#6B4E2E",
+                fontWeight: 700,
+                fontSize: 13,
+              }}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("hi")}
+              style={{
+                padding: "8px 14px",
+                border: "none",
+                cursor: "pointer",
+                background: lang === "hi" ? "#B45309" : "#FFFDF8",
+                color: lang === "hi" ? "#FFFFFF" : "#6B4E2E",
+                fontWeight: 700,
+                fontSize: 13,
+              }}
+            >
+              हिन्दी
+            </button>
           </div>
         </div>
 
         <form onSubmit={runMatch}>
           <div style={S.grid}>
-            {renderPersonForm(lang === "hi" ? "वर (लड़का)" : "Partner 1 (Boy)", boy, setBoy)}
-            {renderPersonForm(lang === "hi" ? "वधू (लड़की)" : "Partner 2 (Girl)", girl, setGirl)}
+            {renderPersonForm("P1", lang === "hi" ? "वर (लड़का)" : "Partner 1 (Boy)", boy, setBoy)}
+            {renderPersonForm("P2", lang === "hi" ? "वधू (लड़की)" : "Partner 2 (Girl)", girl, setGirl)}
           </div>
-          <div style={{ textAlign: "center", marginTop: 20 }}>
+          <div style={{ textAlign: "center", marginTop: 22 }}>
             <button type="submit" style={S.btn}>
               {lang === "hi" ? "कुंडली व गुण मिलान करें" : "Calculate Kundali & Milan"}
             </button>
@@ -335,39 +619,74 @@ export default function KundaliMatchingPage() {
 
         {report && (
           <section style={{ ...S.card, marginTop: 24 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12, borderBottom: "1px solid #FEF3C7", paddingBottom: 14, marginBottom: 14 }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 22 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 14,
+                borderBottom: "1px solid #F3DC9B",
+                paddingBottom: 16,
+                marginBottom: 16,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
                   {boy.name || (lang === "hi" ? "वर" : "Boy")} &amp; {girl.name || (lang === "hi" ? "वधू" : "Girl")}
                 </h2>
-                <div style={{ fontSize: 13, color: "#6B533B", marginTop: 4 }}>
-                  {lang === "hi" ? "वर" : "Boy"}: {RASHIS[report.boyChart.rashiIndex][lang]} · {NAKSHATRAS[report.boyChart.nakshatraIndex][lang]} · Mangal: {report.boyChart.manglik}
-                  <br />
-                  {lang === "hi" ? "वधू" : "Girl"}: {RASHIS[report.girlChart.rashiIndex][lang]} · {NAKSHATRAS[report.girlChart.nakshatraIndex][lang]} · Mangal: {report.girlChart.manglik}
+                <div style={{ fontSize: 13, color: "#6B533B", marginTop: 6, lineHeight: 1.55 }}>
+                  <div>
+                    <strong>{lang === "hi" ? "वर" : "Boy"} ({boy.place || "—"}):</strong>{" "}
+                    {RASHIS[report.boyChart.rashiIndex][lang]} · {NAKSHATRAS[report.boyChart.nakshatraIndex][lang]} · Mangal: {report.boyChart.manglik}
+                  </div>
+                  <div>
+                    <strong>{lang === "hi" ? "वधू" : "Girl"} ({girl.place || "—"}):</strong>{" "}
+                    {RASHIS[report.girlChart.rashiIndex][lang]} · {NAKSHATRAS[report.girlChart.nakshatraIndex][lang]} · Mangal: {report.girlChart.manglik}
+                  </div>
                 </div>
               </div>
-              <div style={{ fontSize: 34, fontWeight: 800, color: "#D97706" }}>
-                {report.milan.total} <span style={{ fontSize: 16, color: "#6B533B" }}>/ 36</span>
+
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 36, fontWeight: 900, color: "#B45309", lineHeight: 1 }}>
+                  {report.milan.total} <span style={{ fontSize: 16, fontWeight: 600, color: "#6B533B" }}>/ 36</span>
+                </div>
+                <div
+                  style={{
+                    display: "inline-block",
+                    marginTop: 6,
+                    padding: "4px 12px",
+                    borderRadius: 999,
+                    backgroundColor: "#FEF3C7",
+                    color: "#78350F",
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {verdict}
+                </div>
               </div>
             </div>
 
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <thead>
-                  <tr style={{ backgroundColor: "#FEF3C7", color: "#78350F" }}>
-                    <th style={{ padding: 8, textAlign: "left" }}>{lang === "hi" ? "कूट" : "Koota"}</th>
-                    <th style={{ padding: 8, textAlign: "left" }}>{lang === "hi" ? "वर" : "Boy"}</th>
-                    <th style={{ padding: 8, textAlign: "left" }}>{lang === "hi" ? "वधू" : "Girl"}</th>
-                    <th style={{ padding: 8, textAlign: "center" }}>{lang === "hi" ? "अंक" : "Score"}</th>
+                  <tr style={{ backgroundColor: "#FEF3C7", color: "#5C3A16" }}>
+                    <th style={{ padding: "10px 8px", textAlign: "left" }}>{lang === "hi" ? "कूट" : "Koota"}</th>
+                    <th style={{ padding: "10px 8px", textAlign: "left" }}>{lang === "hi" ? "वर" : "Boy"}</th>
+                    <th style={{ padding: "10px 8px", textAlign: "left" }}>{lang === "hi" ? "वधू" : "Girl"}</th>
+                    <th style={{ padding: "10px 8px", textAlign: "center" }}>{lang === "hi" ? "अंक" : "Score"}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {report.milan.rows.map((r) => (
-                    <tr key={r.name} style={{ borderBottom: "1px solid #FEF3C7" }}>
-                      <td style={{ padding: 8, fontWeight: 600 }}>{r.name}</td>
-                      <td style={{ padding: 8 }}>{r.b}</td>
-                      <td style={{ padding: 8 }}>{r.g}</td>
-                      <td style={{ padding: 8, textAlign: "center", fontWeight: 700, color: "#B45309" }}>{r.s} / {r.max}</td>
+                    <tr key={r.name} style={{ borderBottom: "1px solid #F7E8BA" }}>
+                      <td style={{ padding: "10px 8px", fontWeight: 700 }}>{r.name}</td>
+                      <td style={{ padding: "10px 8px" }}>{r.b}</td>
+                      <td style={{ padding: "10px 8px" }}>{r.g}</td>
+                      <td style={{ padding: "10px 8px", textAlign: "center", fontWeight: 800, color: "#B45309" }}>
+                        {r.s} / {r.max}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
