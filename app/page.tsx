@@ -55,7 +55,7 @@ type SavedBirthProfile = {
   lat: number;
   lng: number;
   tz: number;
-  ayanamsa: string;
+  ayanamsa?: string;
   kpCuspOffsetDeg?: number;
 };
 
@@ -1068,7 +1068,7 @@ export default function Home() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const [ayanamsa, setAyanamsa] = useState("Lahiri");
+  const ayanamsa = "Lahiri";
   const [kpCuspOffsetDeg, setKpCuspOffsetDeg] = useState(0);
 
   const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
@@ -1174,7 +1174,6 @@ export default function Home() {
     setTobHour(p.tobHour); setTobMin(p.tobMin); setTobSec(p.tobSec); setTobAmPm(p.tobAmPm);
     setPlaceQuery(p.placeQuery); setSelectedLat(p.lat); setSelectedLng(p.lng);
     setSelectedTz(normalizeTzOffset(p.tz, p.placeQuery));
-    setAyanamsa(p.ayanamsa);
     setKpCuspOffsetDeg(p.kpCuspOffsetDeg ?? 0);
     setShowSavedDrawer(false); setError("");
   }
@@ -1634,15 +1633,6 @@ export default function Home() {
                   <input type="number" step="0.25" value={selectedTz} onChange={(e) => setSelectedTz(Number(e.target.value))} />
                 </div>
               )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="ayanamsa">AYANAMSA</label>
-              <select id="ayanamsa" value={ayanamsa} onChange={(e) => setAyanamsa(e.target.value)}>
-                <option value="Lahiri">Lahiri (Chitrapaksha)</option>
-                <option value="Raman">B.V. Raman</option>
-                <option value="KP">KP (Krishnamurti)</option>
-              </select>
             </div>
 
             {error && <div className="error">{error}</div>}
