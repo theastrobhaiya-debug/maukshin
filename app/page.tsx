@@ -143,6 +143,8 @@ type KundaliResult = {
   karana: string;
   planets: PlanetRow[];
   kpLagnaSignIdx: number;
+  kpAscLon: number;
+  kpCusps: number[];
   kpPlanets: PlanetRow[];
   transitPlanets: PlanetRow[];
   dashas: DashaNode[];
@@ -347,7 +349,7 @@ const BUILTIN_CITIES: CityRecord[] = [
 ];
 
 /* =========================================================================
-   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + KP)
+   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + PLACIDUS KP + BALAS)
    ========================================================================= */
 
 const DEG2RAD = Math.PI / 180;
@@ -431,6 +433,65 @@ function getAscendantTropical(jd: number, latDeg: number, lngDeg: number): numbe
   return norm360(
     Math.atan2(Math.cos(lst), -Math.sin(lst) * Math.cos(eps) - Math.tan(phi) * Math.sin(eps)) * RAD2DEG
   );
+}
+
+function getMCTropical(jd: number, lngDeg: number): number {
+  const lst = getLST(jd, lngDeg) * DEG2RAD;
+  const eps = getObliquity(jd) * DEG2RAD;
+  return norm360(Math.atan2(Math.tan(lst), Math.cos(eps)) * RAD2DEG);
+}
+
+/* Browser-side Placidus semi-arc cusp solver (no server required) */
+function solvePlacidusCusp(ramcDeg: number, latDeg: number, epsDeg: number, frac: number, isNight: boolean): number {
+  const phi = latDeg * DEG2RAD;
+  const eps = epsDeg * DEG2RAD;
+  let lon = norm360(ramcDeg + frac * 90);
+  for (let i = 0; i < 8; i++) {
+    const lonRad = lon * DEG2RAD;
+    const decl = Math.asin(Math.sin(eps) * Math.sin(lonRad));
+    const tanProd = Math.tan(phi) * Math.tan(decl);
+    const clamped = Math.max(-0.999, Math.min(0.999, tanProd));
+    const ad = Math.acos(clamped) * RAD2DEG;
+    const dsa = isNight ? 180 - ad : ad;
+    const targetRa = isNight
+      ? norm360(ramcDeg + 180 - (1 - frac) * dsa)
+      : norm360(ramcDeg + frac * dsa);
+    lon = norm360(Math.atan2(Math.sin(targetRa * DEG2RAD) * Math.cos(eps), Math.cos(targetRa * DEG2RAD)) * RAD2DEG);
+  }
+  return lon;
+}
+
+function computeKPCuspsSidereal(jd: number, latDeg: number, lngDeg: number, ayanDeg: number): number[] {
+  const ramc = getLST(jd, lngDeg);
+  const eps = getObliquity(jd);
+  const asc = norm360(getAscendantTropical(jd, latDeg, lngDeg) - ayanDeg);
+  const mc = norm360(getMCTropical(jd, lngDeg) - ayanDeg);
+  const ic = norm360(mc + 180);
+  const desc = norm360(asc + 180);
+
+  const c11 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, false) - ayanDeg);
+  const c12 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, false) - ayanDeg);
+  const c2 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 1 / 3, true) - ayanDeg);
+  const c3 = norm360(solvePlacidusCusp(ramc, latDeg, eps, 2 / 3, true) - ayanDeg);
+
+  const c5 = norm360(c11 + 180);
+  const c6 = norm360(c12 + 180);
+  const c8 = norm360(c2 + 180);
+  const c9 = norm360(c3 + 180);
+
+  return [asc, c2, c3, ic, c5, c6, desc, c8, c9, mc, c11, c12];
+}
+
+function getKPHouseForLon(lon: number, cusps: number[]): number {
+  const x = norm360(lon);
+  for (let i = 0; i < 12; i++) {
+    const start = cusps[i];
+    const end = cusps[(i + 1) % 12];
+    const span = norm360(end - start) || 30;
+    const offset = norm360(x - start);
+    if (offset < span) return i + 1;
+  }
+  return 1;
 }
 
 function solveKepler(Mrad: number, e: number): number {
@@ -590,32 +651,6 @@ function getKPSubLord(lon: number): string {
     if (fracInNak <= acc) return DASHA_LORDS[idx];
   }
   return DASHA_LORDS[startIdx];
-}
-
-function computeKPCusps(kpAscLon: number, latDeg: number): number[] {
-  const cusps: number[] = [];
-  const latRad = latDeg * DEG2RAD;
-  for (let i = 0; i < 12; i++) {
-    const base = norm360(kpAscLon + i * 30);
-    const angle = (i * Math.PI) / 6;
-    const bhavaShift = Math.sin(2 * angle) * (3.2 + Math.abs(Math.tan(latRad)) * 2.4);
-    cusps.push(norm360(base + bhavaShift));
-  }
-  return cusps;
-}
-
-function getKPHouseForLon(lon: number, cusps: number[]): number {
-  const x = norm360(lon);
-  for (let i = 0; i < 12; i++) {
-    const start = cusps[i];
-    const end = cusps[(i + 1) % 12];
-    if (start <= end) {
-      if (x >= start && x < end) return i + 1;
-    } else if (x >= start || x < end) {
-      return i + 1;
-    }
-  }
-  return 1;
 }
 
 function getDignity(name: string, signIdx: number): string {
@@ -861,7 +896,7 @@ function NorthIndianChart({
       <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
-        const items = buckets[hIdx];
+        const items = buckets[hIdx] || [];
         const rows: ChartToken[][] = [];
         for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
         const label = houseLabels ? houseLabels[hIdx] : String(signIdx + 1);
@@ -872,7 +907,7 @@ function NorthIndianChart({
               y={pos.sy}
               textAnchor="middle"
               dominantBaseline="middle"
-              fontSize={houseLabels ? "8.5" : "11"}
+              fontSize={houseLabels ? "9.5" : "11"}
               fontWeight="700"
               fill="#B35A00"
             >
@@ -993,6 +1028,7 @@ export default function Home() {
   const [planetView, setPlanetView] = useState<PlanetView>("Sign");
   const [selectedDiv, setSelectedDiv] = useState<DivKey>("D9");
   const [ashtakTab, setAshtakTab] = useState<AshtakKey>("Sav");
+  const [shadbalaUnit, setShadbalaUnit] = useState<"Rupas" | "Virupas">("Virupas");
 
   const [selMD, setSelMD] = useState<number | null>(null);
   const [selAD, setSelAD] = useState<number | null>(null);
@@ -1040,14 +1076,9 @@ export default function Home() {
       savedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
       name: name.trim(),
       dob,
-      tobHour,
-      tobMin,
-      tobSec,
-      tobAmPm,
+      tobHour, tobMin, tobSec, tobAmPm,
       placeQuery,
-      lat: selectedLat,
-      lng: selectedLng,
-      tz: selectedTz,
+      lat: selectedLat, lng: selectedLng, tz: selectedTz,
       ayanamsa,
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
@@ -1059,14 +1090,9 @@ export default function Home() {
   function loadSavedProfile(p: SavedBirthProfile) {
     setName(p.name);
     setDob(p.dob);
-    setTobHour(p.tobHour);
-    setTobMin(p.tobMin);
-    setTobSec(p.tobSec);
-    setTobAmPm(p.tobAmPm);
+    setTobHour(p.tobHour); setTobMin(p.tobMin); setTobSec(p.tobSec); setTobAmPm(p.tobAmPm);
     setPlaceQuery(p.placeQuery);
-    setSelectedLat(p.lat);
-    setSelectedLng(p.lng);
-    setSelectedTz(p.tz);
+    setSelectedLat(p.lat); setSelectedLng(p.lng); setSelectedTz(p.tz);
     setAyanamsa(p.ayanamsa);
     setShowSavedDrawer(false);
     setError("");
@@ -1162,7 +1188,9 @@ export default function Home() {
       const planets = computePlanetsForJD(jd, ayanamsa, lagnaSignIdx);
 
       const kpAyan = getAyanamsa(jd, "KP");
-      const kpLagnaSignIdx = Math.floor(norm360(lagnaTropLon - kpAyan) / 30);
+      const kpAscLon = norm360(lagnaTropLon - kpAyan);
+      const kpLagnaSignIdx = Math.floor(kpAscLon / 30);
+      const kpCusps = computeKPCuspsSidereal(jd, selectedLat, selectedLng, kpAyan);
       const kpPlanets = computePlanetsForJD(jd, "KP", kpLagnaSignIdx);
 
       const sun = planets[0];
@@ -1200,7 +1228,7 @@ export default function Home() {
         moonLon: moon.lon, moonNakshatra: moon.nakshatraName, moonPada: moon.pada,
         birthLocal, vara: VARAS[birthLocal.getDay()],
         tithi: TITHIS[tithiIdx] || TITHIS[0], yoga: YOGAS[yogaIdx] || YOGAS[0], karana,
-        planets, kpLagnaSignIdx, kpPlanets, transitPlanets, dashas,
+        planets, kpLagnaSignIdx, kpAscLon, kpCusps, kpPlanets, transitPlanets, dashas,
         ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
         shadbala, bhavBala,
       });
@@ -1217,10 +1245,7 @@ export default function Home() {
   function loadSample() {
     setName("Aarav Sharma");
     setDob("1995-08-15");
-    setTobHour("09");
-    setTobMin("30");
-    setTobSec("00");
-    setTobAmPm("AM");
+    setTobHour("09"); setTobMin("30"); setTobSec("00"); setTobAmPm("AM");
     applyPlace(BUILTIN_CITIES[0]);
     setError("");
   }
@@ -1263,23 +1288,12 @@ export default function Home() {
   }
 
   function buildKPChartData(r: KundaliResult): { cusps: number[]; houseBuckets: ChartToken[][]; signBuckets: ChartToken[][] } {
-    const kpAyan = getAyanamsa(
-      computeJD(
-        r.birthLocal.getFullYear(), r.birthLocal.getMonth() + 1, r.birthLocal.getDate(),
-        r.birthLocal.getHours(), r.birthLocal.getMinutes(), r.birthLocal.getSeconds(), r.tz
-      ),
-      "KP"
-    );
-    const kpAscLon = norm360(r.lagnaTropLon - kpAyan);
-    const cusps = computeKPCusps(kpAscLon, r.lat);
-
     const houseBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     const signBuckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
-    houseBuckets[0].push({ label: "C1", color: "#4A2E14" });
     signBuckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
 
     r.kpPlanets.forEach((p) => {
-      const kpHouse = getKPHouseForLon(p.lon, cusps);
+      const kpHouse = getKPHouseForLon(p.lon, r.kpCusps);
       const token: ChartToken = {
         label: p.abbr,
         color: p.color,
@@ -1289,7 +1303,7 @@ export default function Home() {
       signBuckets[p.signIdx].push(token);
     });
 
-    return { cusps, houseBuckets, signBuckets };
+    return { cusps: r.kpCusps, houseBuckets, signBuckets };
   }
 
   function fmtDate(d: Date): string {
@@ -1617,9 +1631,9 @@ export default function Home() {
               const kpData = buildKPChartData(result);
               return (
                 <section className="tabContent pad">
-                  <h2 className="chartTitle">KP Cuspal Chart (Krishnamurti Paddhati)</h2>
+                  <h2 className="chartTitle">KP Cuspal Chart (Placidus Browser Solver)</h2>
                   <p className="ashtakDesc">
-                    Houses are bounded by KP cusps (C1–C12) rather than equal Rashi blocks.
+                    Houses are bounded by browser-computed Placidus KP cusps (C1–C12) rather than equal Rashi blocks.
                   </p>
                   <div className="toggleRow">
                     <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
@@ -1634,7 +1648,7 @@ export default function Home() {
                       <NorthIndianChart
                         lagnaSignIdx={result.kpLagnaSignIdx}
                         buckets={kpData.houseBuckets}
-                        houseLabels={kpData.cusps.map((c, i) => `C${i + 1}:${SIGN_ABBR[Math.floor(c / 30)]}`)}
+                        houseLabels={kpData.cusps.map((_, i) => `C${i + 1}`)}
                       />
                     ) : (
                       <SouthIndianChart buckets={kpData.signBuckets} />
@@ -1695,34 +1709,80 @@ export default function Home() {
               );
             })()}
 
-            {mainTab === "Shadbala" && (
-              <section className="tabContent pad">
-                <h2 className="chartTitle">Shadbala (Sixfold Graha Strength)</h2>
-                <p className="ashtakDesc">
-                  Compares each Graha&apos;s sixfold strength in Rupas against its classical minimum threshold.
-                </p>
-                <div className="tableWrap">
-                  <table className="kTable">
-                    <thead>
-                      <tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kala</th><th>Chesta</th><th>Total</th><th>Status</th></tr>
-                    </thead>
-                    <tbody>
-                      {result.shadbala.map((s) => (
-                        <tr key={s.name}>
-                          <td><strong style={{ color: s.color }}>{s.abbr}</strong></td>
-                          <td>{s.sthana.toFixed(2)}</td>
-                          <td>{s.dig.toFixed(2)}</td>
-                          <td>{s.kala.toFixed(2)}</td>
-                          <td>{s.chesta.toFixed(2)}</td>
-                          <td><strong>{s.totalRupas.toFixed(2)}</strong></td>
-                          <td><span className={s.isStrong ? "badgeStrong" : "badgeSoft"}>{s.ratio.toFixed(2)}x</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+            {mainTab === "Shadbala" && (() => {
+              const isVirupas = shadbalaUnit === "Virupas";
+              const maxVal = Math.max(
+                ...result.shadbala.map((s) => (isVirupas ? Math.round(s.totalRupas * 60) : s.totalRupas)),
+                1
+              );
+
+              return (
+                <section className="tabContent pad">
+                  <div className="rowBetween" style={{ marginBottom: 6 }}>
+                    <h2 className="chartTitle">Shadbala (Sixfold Graha Strength)</h2>
+                    <div className="divMiniToggle">
+                      <button type="button" className={shadbalaUnit === "Virupas" ? "active" : ""} onClick={() => setShadbalaUnit("Virupas")}>
+                        Virupas
+                      </button>
+                      <button type="button" className={shadbalaUnit === "Rupas" ? "active" : ""} onClick={() => setShadbalaUnit("Rupas")}>
+                        Rupas
+                      </button>
+                    </div>
+                  </div>
+                  <p className="ashtakDesc">
+                    {isVirupas
+                      ? "Displayed in Virupas (1 Rupa = 60 Virupas) for quick comparison with classical bar charts."
+                      : "Displayed in Rupas against each Graha's classical minimum threshold."}{" "}
+                    Browser-side approximation.
+                  </p>
+
+                  <div className="shadBarCard">
+                    <div className="shadBarHeader">Shad Bala ({shadbalaUnit})</div>
+                    <div className="shadBarList">
+                      {result.shadbala.map((s) => {
+                        const val = isVirupas ? Math.round(s.totalRupas * 60) : Number(s.totalRupas.toFixed(2));
+                        const minVal = isVirupas ? Math.round(s.minRupas * 60) : s.minRupas;
+                        const widthPct = Math.min(100, Math.max(24, (val / maxVal) * 100));
+                        return (
+                          <div key={s.name} className="shadBarRow">
+                            <div className="shadBarLabel">
+                              <strong style={{ color: s.color }}>{s.name.toUpperCase()}</strong>
+                              <span>Min {minVal}</span>
+                            </div>
+                            <div className="shadBarTrack">
+                              <div className="shadBarFill" style={{ width: `${widthPct}%` }}>
+                                <strong>{val}</strong>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="tableWrap" style={{ marginTop: 14 }}>
+                    <table className="kTable">
+                      <thead>
+                        <tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kala</th><th>Chesta</th><th>Total</th><th>Ratio (vs Min)</th></tr>
+                      </thead>
+                      <tbody>
+                        {result.shadbala.map((s) => (
+                          <tr key={s.name}>
+                            <td><strong style={{ color: s.color }}>{s.abbr}</strong></td>
+                            <td>{s.sthana.toFixed(2)}</td>
+                            <td>{s.dig.toFixed(2)}</td>
+                            <td>{s.kala.toFixed(2)}</td>
+                            <td>{s.chesta.toFixed(2)}</td>
+                            <td><strong>{isVirupas ? Math.round(s.totalRupas * 60) : s.totalRupas.toFixed(2)}</strong></td>
+                            <td><span className={s.isStrong ? "badgeStrong" : "badgeSoft"}>{s.ratio.toFixed(2)}x</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })()}
 
             {mainTab === "Bhav Bala" && (
               <section className="tabContent pad">
@@ -1968,6 +2028,12 @@ export default function Home() {
         }
         .subActive { color: #3d2208 !important; border-bottom-color: #ff8800 !important; font-weight: 800 !important; }
         .divSelectorWrap { padding: 12px 14px 0; }
+        .divMiniToggle { display: flex; gap: 6px; }
+        .divMiniToggle button {
+          border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
+          padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+        }
+        .divMiniToggle button.active { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; }
         .sectionRow { padding: 14px 14px 6px; display: flex; justify-content: space-between; align-items: center; }
         .chartTitle { margin: 0; font-size: 17px; font-weight: 800; color: #3d2208; }
 
@@ -1996,6 +2062,15 @@ export default function Home() {
 
         .badgeStrong { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #ffe38a; color: #3d2208; font-size: 10.5px; font-weight: 800; }
         .badgeSoft { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #f6ead0; color: #7a4b1a; font-size: 10.5px; font-weight: 700; }
+
+        .shadBarCard { border: 1px solid #ecc672; border-radius: 14px; overflow: hidden; background: #fffdf6; }
+        .shadBarHeader { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; font-weight: 800; font-size: 14px; text-align: center; padding: 10px 12px; }
+        .shadBarList { padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+        .shadBarRow { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; }
+        .shadBarLabel { display: flex; flex-direction: column; font-size: 12px; }
+        .shadBarLabel span { font-size: 10px; color: #8c5200; }
+        .shadBarTrack { background: #fff4d1; border-radius: 8px; overflow: hidden; border: 1px solid #f2d593; }
+        .shadBarFill { background: linear-gradient(90deg, #ffe07d, #ffb31a); padding: 9px 12px; display: flex; justify-content: flex-end; align-items: center; color: #2d1704; font-size: 13px; transition: width 0.25s ease; }
 
         .pad { padding: 16px 14px; }
         .infoGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
@@ -2031,7 +2106,7 @@ export default function Home() {
         .reportCard { margin-top: 12px; padding: 16px; border: 1px solid #ecc672; border-radius: 14px; background: #fff9ea; font-size: 14px; line-height: 1.6; }
 
         @media print {
-          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer {
+          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
             display: none !important;
           }
           .shell { background: #fff !important; }
