@@ -17,6 +17,7 @@ type MainTab =
   | "Report";
 type ChartSubTab = "Lagna" | "Moon" | "Navamsa" | "Transit" | "Divisional";
 type LagnaMode = "Lagna" | "Chalit";
+type KPLabelMode = "Sign" | "Cusps";
 type PlanetView = "Sign" | "Nakshatra";
 type AshtakKey =
   | "Sav"
@@ -191,6 +192,8 @@ const LORD_ABBR: Record<string, string> = {
   Rahu: "Ra",
   Ketu: "Ke",
 };
+
+const VARA_LORDS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
 
 const DIV_OPTIONS: { key: DivKey; label: string }[] = [
   { key: "D1", label: "D1 — Rashi (Lagna)" },
@@ -718,10 +721,7 @@ function formatDMS(deg: number): string {
 }
 
 function computePlanetsForJD(
-  jd: number,
-  ayanSystem: string,
-  lagnaSignIdx: number,
-  kpCusps?: number[]
+  jd: number, ayanSystem: string, lagnaSignIdx: number, kpCusps?: number[]
 ): PlanetRow[] {
   const ayan = getAyanamsa(jd, ayanSystem);
   const dt = 0.05;
@@ -791,11 +791,8 @@ function computeMahadashas(moonLon: number, birthDate: Date): DashaNode[] {
     const yrs = i === 0 ? DASHA_YEARS[idx] * fracRemaining : DASHA_YEARS[idx];
     const endMs = cursor + yrs * 365.2425 * 24 * 3600 * 1000;
     rows.push({
-      lord: DASHA_LORDS[idx],
-      start: new Date(cursor),
-      end: new Date(endMs),
-      years: Number(yrs.toFixed(2)),
-      isCurrent: nowMs >= cursor && nowMs < endMs,
+      lord: DASHA_LORDS[idx], start: new Date(cursor), end: new Date(endMs),
+      years: Number(yrs.toFixed(2)), isCurrent: nowMs >= cursor && nowMs < endMs,
     });
     cursor = endMs;
   }
@@ -814,9 +811,7 @@ function computeSubDashas(parent: DashaNode): DashaNode[] {
     const spanMs = totalMs * (DASHA_YEARS[idx] / 120);
     const endMs = cursor + spanMs;
     rows.push({
-      lord: DASHA_LORDS[idx],
-      start: new Date(cursor),
-      end: new Date(endMs),
+      lord: DASHA_LORDS[idx], start: new Date(cursor), end: new Date(endMs),
       years: Number((spanMs / (365.2425 * 24 * 3600 * 1000)).toFixed(3)),
       isCurrent: nowMs >= cursor && nowMs < endMs,
     });
@@ -826,8 +821,7 @@ function computeSubDashas(parent: DashaNode): DashaNode[] {
 }
 
 function computeAshtakvargaSets(
-  planets: PlanetRow[],
-  lagnaSignIdx: number
+  planets: PlanetRow[], lagnaSignIdx: number
 ): Record<AshtakKey, number[]> {
   const signMap: Record<string, number> = { Asc: lagnaSignIdx };
   for (const p of planets) {
@@ -941,12 +935,12 @@ function NorthIndianChart({
   houseLabels?: string[];
 }) {
   const houses = [
-    { x: 150, y: 78, sx: 150, sy: 122 }, { x: 75, y: 36, sx: 75, sy: 62 },
-    { x: 35, y: 76, sx: 58, sy: 78 }, { x: 75, y: 150, sx: 120, sy: 150 },
-    { x: 35, y: 222, sx: 58, sy: 222 }, { x: 75, y: 262, sx: 75, sy: 238 },
-    { x: 150, y: 222, sx: 150, sy: 178 }, { x: 225, y: 262, sx: 225, sy: 238 },
-    { x: 265, y: 222, sx: 242, sy: 222 }, { x: 225, y: 150, sx: 180, sy: 150 },
-    { x: 265, y: 76, sx: 242, sy: 78 }, { x: 225, y: 36, sx: 225, sy: 62 },
+    { x: 150, y: 82, sx: 150, sy: 126 }, { x: 75, y: 34, sx: 84, sy: 56 },
+    { x: 32, y: 76, sx: 56, sy: 84 },  { x: 74, y: 150, sx: 122, sy: 150 },
+    { x: 32, y: 224, sx: 56, sy: 216 }, { x: 75, y: 266, sx: 84, sy: 244 },
+    { x: 150, y: 218, sx: 150, sy: 174 }, { x: 225, y: 266, sx: 216, sy: 244 },
+    { x: 268, y: 224, sx: 244, sy: 216 }, { x: 226, y: 150, sx: 178, sy: 150 },
+    { x: 268, y: 76, sx: 244, sy: 84 },  { x: 225, y: 34, sx: 216, sy: 56 },
   ];
 
   return (
@@ -1081,6 +1075,7 @@ export default function Home() {
   const [mainTab, setMainTab] = useState<MainTab>("Charts");
   const [chartSubTab, setChartSubTab] = useState<ChartSubTab>("Lagna");
   const [lagnaMode, setLagnaMode] = useState<LagnaMode>("Lagna");
+  const [kpLabelMode, setKpLabelMode] = useState<KPLabelMode>("Sign");
   const [chartStyle, setChartStyle] = useState<"north" | "south">("north");
   const [planetView, setPlanetView] = useState<PlanetView>("Sign");
   const [selectedDiv, setSelectedDiv] = useState<DivKey>("D9");
@@ -1132,11 +1127,8 @@ export default function Home() {
       id: `${Date.now()}`,
       savedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
       name: name.trim(),
-      dob,
-      tobHour, tobMin, tobSec, tobAmPm,
-      placeQuery,
-      lat: selectedLat, lng: selectedLng, tz: selectedTz,
-      ayanamsa,
+      dob, tobHour, tobMin, tobSec, tobAmPm,
+      placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz, ayanamsa,
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
     persistProfiles(next);
@@ -1145,14 +1137,10 @@ export default function Home() {
   }
 
   function loadSavedProfile(p: SavedBirthProfile) {
-    setName(p.name);
-    setDob(p.dob);
+    setName(p.name); setDob(p.dob);
     setTobHour(p.tobHour); setTobMin(p.tobMin); setTobSec(p.tobSec); setTobAmPm(p.tobAmPm);
-    setPlaceQuery(p.placeQuery);
-    setSelectedLat(p.lat); setSelectedLng(p.lng); setSelectedTz(p.tz);
-    setAyanamsa(p.ayanamsa);
-    setShowSavedDrawer(false);
-    setError("");
+    setPlaceQuery(p.placeQuery); setSelectedLat(p.lat); setSelectedLng(p.lng); setSelectedTz(p.tz);
+    setAyanamsa(p.ayanamsa); setShowSavedDrawer(false); setError("");
   }
 
   function deleteSavedProfile(id: string) {
@@ -1167,9 +1155,7 @@ export default function Home() {
     setPlaceQuery(val);
     const q = val.trim().toLowerCase();
     if (!q) {
-      setSuggestions([]);
-      setDropdownOpen(false);
-      return;
+      setSuggestions([]); setDropdownOpen(false); return;
     }
 
     const localMatches = BUILTIN_CITIES.filter(
@@ -1201,8 +1187,7 @@ export default function Home() {
           return {
             name: parts.slice(0, 2).join(", "),
             country: parts[parts.length - 1] || "",
-            lat: Number(lat.toFixed(4)),
-            lng: Number(lng.toFixed(4)),
+            lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)),
             tz: item.display_name.toLowerCase().includes("india") ? 5.5 : approxTz,
           };
         });
@@ -1275,43 +1260,29 @@ export default function Home() {
         const starLord = DASHA_LORDS[nakIdx % 9];
         const subLord = getKPSubLord(deg);
         return {
-          cusp: i + 1,
-          degree: Number(deg.toFixed(2)),
-          signIdx: sIdx,
-          signName: SIGNS[sIdx],
+          cusp: i + 1, degree: Number(deg.toFixed(2)),
+          signIdx: sIdx, signName: SIGNS[sIdx],
           signLordAbbr: LORD_ABBR[SIGN_LORDS[sIdx]],
           starLordAbbr: LORD_ABBR[starLord],
           subLordAbbr: LORD_ABBR[subLord],
         };
       });
 
-      const ascKp = kpPlanets[0]; // Sun used only for fallback; compute Asc KP lords cleanly
       const ascNakIdx = Math.floor(kpAscLon / (360 / 27));
       const ascSub = getKPSubLord(kpAscLon);
-      const dayLord = SIGN_LORDS[birthLocal.getDay()];
-      void ascKp;
+      const dayLord = VARA_LORDS[birthLocal.getDay()];
 
       const rulingPlanets: RulingPlanetsInfo = {
-        mo: {
-          signLord: moon.signLord,
-          starLord: moon.nakshatraLord,
-          subLord: moon.subLord,
-        },
-        asc: {
-          signLord: SIGN_LORDS[kpLagnaSignIdx],
-          starLord: DASHA_LORDS[ascNakIdx % 9],
-          subLord: ascSub,
-        },
+        mo: { signLord: moon.signLord, starLord: moon.nakshatraLord, subLord: moon.subLord },
+        asc: { signLord: SIGN_LORDS[kpLagnaSignIdx], starLord: DASHA_LORDS[ascNakIdx % 9], subLord: ascSub },
         dayLord,
       };
 
       setResult({
-        name: name.trim(),
-        dob: `${dStr}/${mStr}/${yStr}`,
+        name: name.trim(), dob: `${dStr}/${mStr}/${yStr}`,
         tobDisplay: `${tobHour}:${tobMin}:${tobSec} ${tobAmPm}`,
         utcIso: birthUtc.toISOString().replace("T", " ").slice(0, 19) + " UTC",
-        placeName: placeQuery,
-        lat: selectedLat, lng: selectedLng, tz: selectedTz,
+        placeName: placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz,
         ayanamsaName: ayanamsa, ayanamsaVal: ayan,
         lagnaTropLon, lagnaLon, lagnaSignIdx, lagnaSignName: SIGNS[lagnaSignIdx],
         lagnaSignLord: SIGN_LORDS[lagnaSignIdx], lagnaDegInSign: lagnaLon % 30,
@@ -1325,23 +1296,17 @@ export default function Home() {
         ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
         shadbala, bhavBala,
       });
-      setSelMD(null);
-      setSelAD(null);
-      setSelPD(null);
-      setMainTab("Charts");
-      setChartSubTab("Lagna");
-      setLagnaMode("Lagna");
+      setSelMD(null); setSelAD(null); setSelPD(null);
+      setMainTab("Charts"); setChartSubTab("Lagna"); setLagnaMode("Lagna");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not calculate Kundli.");
     }
   }
 
   function loadSample() {
-    setName("Aarav Sharma");
-    setDob("1995-08-15");
+    setName("Aarav Sharma"); setDob("1995-08-15");
     setTobHour("09"); setTobMin("30"); setTobSec("00"); setTobAmPm("AM");
-    applyPlace(BUILTIN_CITIES[0]);
-    setError("");
+    applyPlace(BUILTIN_CITIES[0]); setError("");
   }
 
   function buildChartData(r: KundaliResult): { lagnaIdx: number; buckets: ChartToken[][]; title: string } {
@@ -1371,7 +1336,6 @@ export default function Home() {
         const hIdx = (p.signIdx - r.moonSignIdx + 12) % 12;
         buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
       });
-      buckets[0].unshift({ label: "Mo", color: "#3D4F63" });
       return { lagnaIdx: r.moonSignIdx, buckets, title: "Moon Chart (Chandra Kundli)" };
     }
 
@@ -1411,8 +1375,7 @@ export default function Home() {
 
     r.kpPlanets.forEach((p) => {
       const token: ChartToken = {
-        label: p.abbr,
-        color: p.color,
+        label: p.abbr, color: p.color,
         retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon",
       };
       houseBuckets[p.kpCusp - 1].push(token);
@@ -1558,26 +1521,18 @@ export default function Home() {
             </button>
 
             <div className="actionRow">
-              <button type="button" className="ghostSampleBtn" onClick={saveCurrentLocally}>
-                Save Locally
-              </button>
-              <button type="button" className="ghostSampleBtn" onClick={() => setShowSavedDrawer((v) => !v)}>
-                Saved ({savedProfiles.length})
-              </button>
+              <button type="button" className="ghostSampleBtn" onClick={saveCurrentLocally}>Save Locally</button>
+              <button type="button" className="ghostSampleBtn" onClick={() => setShowSavedDrawer((v) => !v)}>Saved ({savedProfiles.length})</button>
             </div>
 
-            <button type="button" className="ghostSampleBtn fullWidth" onClick={loadSample}>
-              Load Sample Details
-            </button>
+            <button type="button" className="ghostSampleBtn fullWidth" onClick={loadSample}>Load Sample Details</button>
 
             {showSavedDrawer && (
               <div className="savedDrawer">
                 <div className="rowBetween" style={{ marginBottom: 8 }}>
                   <strong>Saved in Browser (localStorage)</strong>
                   {savedProfiles.length > 0 && (
-                    <button type="button" className="linkBtn" onClick={clearAllSaved}>
-                      Clear All
-                    </button>
+                    <button type="button" className="linkBtn" onClick={clearAllSaved}>Clear All</button>
                   )}
                 </div>
                 {savedProfiles.length === 0 ? (
@@ -1589,9 +1544,7 @@ export default function Home() {
                         <strong>{p.name}</strong>
                         <span>{p.dob} · {p.placeQuery}</span>
                       </button>
-                      <button type="button" className="delBtn" onClick={() => deleteSavedProfile(p.id)} aria-label="Delete saved chart">
-                        ×
-                      </button>
+                      <button type="button" className="delBtn" onClick={() => deleteSavedProfile(p.id)} aria-label="Delete saved chart">×</button>
                     </div>
                   ))
                 )}
@@ -1602,9 +1555,7 @@ export default function Home() {
           /* ================= KUNDLI DASHBOARD ================= */
           <main className="dashboard">
             <div className="localSaveBar">
-              <button type="button" className="smallGoldBtn" onClick={saveCurrentLocally}>
-                Save Locally
-              </button>
+              <button type="button" className="smallGoldBtn" onClick={saveCurrentLocally}>Save Locally</button>
               {saveToast && <span className="saveInlineMsg">{saveToast}</span>}
             </div>
 
@@ -1632,18 +1583,10 @@ export default function Home() {
 
                   {chartSubTab === "Lagna" && (
                     <div className="modeToggleBar">
-                      <button
-                        type="button"
-                        className={lagnaMode === "Lagna" ? "modeActive" : "modeBtn"}
-                        onClick={() => setLagnaMode("Lagna")}
-                      >
+                      <button type="button" className={lagnaMode === "Lagna" ? "modeActive" : "modeBtn"} onClick={() => setLagnaMode("Lagna")}>
                         Lagna Chart
                       </button>
-                      <button
-                        type="button"
-                        className={lagnaMode === "Chalit" ? "modeActive" : "modeBtn"}
-                        onClick={() => setLagnaMode("Chalit")}
-                      >
+                      <button type="button" className={lagnaMode === "Chalit" ? "modeActive" : "modeBtn"} onClick={() => setLagnaMode("Chalit")}>
                         Chalit Chart
                       </button>
                     </div>
@@ -1691,12 +1634,8 @@ export default function Home() {
                   <div className="planetsSection">
                     <h3 className="planetsHeading">Planets</h3>
                     <div className="planetToggleRow">
-                      <button type="button" className={planetView === "Sign" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Sign")}>
-                        Sign
-                      </button>
-                      <button type="button" className={planetView === "Nakshatra" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Nakshatra")}>
-                        Nakshatra
-                      </button>
+                      <button type="button" className={planetView === "Sign" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Sign")}>Sign</button>
+                      <button type="button" className={planetView === "Nakshatra" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Nakshatra")}>Nakshatra</button>
                     </div>
 
                     <div className="tableWrap">
@@ -1770,20 +1709,25 @@ export default function Home() {
               </section>
             )}
 
-            {/* ================= KP TAB (NO PLANET DEGREE BLOCK; MATCHES REFERENCE) ================= */}
             {mainTab === "KP" && (() => {
               const kpData = buildKPChartData(result);
               return (
                 <section className="tabContent pad">
-                  <h2 className="chartTitle">Bhav Chalit Chart</h2>
+                  <div className="rowBetween" style={{ marginBottom: 6 }}>
+                    <h2 className="chartTitle">Bhav Chalit Chart</h2>
+                    <div className="divMiniToggle">
+                      <button type="button" className={kpLabelMode === "Sign" ? "active" : ""} onClick={() => setKpLabelMode("Sign")}>
+                        Sign #
+                      </button>
+                      <button type="button" className={kpLabelMode === "Cusps" ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>
+                        Cusps
+                      </button>
+                    </div>
+                  </div>
 
                   <div className="toggleRow">
-                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
-                      North Indian
-                    </button>
-                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
-                      South Indian
-                    </button>
+                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>North Indian</button>
+                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>South Indian</button>
                   </div>
 
                   <div className="chartWrap" style={{ marginBottom: 18 }}>
@@ -1791,7 +1735,11 @@ export default function Home() {
                       <NorthIndianChart
                         lagnaSignIdx={result.kpLagnaSignIdx}
                         buckets={kpData.houseBuckets}
-                        houseLabels={Array.from({ length: 12 }, (_, i) => `C${i + 1}`)}
+                        houseLabels={
+                          kpLabelMode === "Cusps"
+                            ? result.kpCuspRows.map((c) => `C${c.cusp}`)
+                            : result.kpCuspRows.map((c) => String(c.signIdx + 1))
+                        }
                       />
                     ) : (
                       <SouthIndianChart buckets={kpData.signBuckets} />
@@ -1829,14 +1777,7 @@ export default function Home() {
                   <div className="tableWrap" style={{ marginBottom: 18 }}>
                     <table className="kTable">
                       <thead>
-                        <tr>
-                          <th>Planet</th>
-                          <th>Cusp</th>
-                          <th>Sign</th>
-                          <th>Sign Lord</th>
-                          <th>Star Lord</th>
-                          <th>Sub Lord</th>
-                        </tr>
+                        <tr><th>Planet</th><th>Cusp</th><th>Sign</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th></tr>
                       </thead>
                       <tbody>
                         {result.kpPlanets.map((p) => (
@@ -1860,14 +1801,7 @@ export default function Home() {
                   <div className="tableWrap">
                     <table className="kTable">
                       <thead>
-                        <tr>
-                          <th>Cusps</th>
-                          <th>Degree</th>
-                          <th>Sign</th>
-                          <th>Sign Lord</th>
-                          <th>Star Lord</th>
-                          <th>Sub Lord</th>
-                        </tr>
+                        <tr><th>Cusps</th><th>Degree</th><th>Sign</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th></tr>
                       </thead>
                       <tbody>
                         {result.kpCuspRows.map((c) => (
@@ -1931,12 +1865,8 @@ export default function Home() {
                   <div className="rowBetween" style={{ marginBottom: 6 }}>
                     <h2 className="chartTitle">Shadbala (Sixfold Graha Strength)</h2>
                     <div className="divMiniToggle">
-                      <button type="button" className={shadbalaUnit === "Virupas" ? "active" : ""} onClick={() => setShadbalaUnit("Virupas")}>
-                        Virupas
-                      </button>
-                      <button type="button" className={shadbalaUnit === "Rupas" ? "active" : ""} onClick={() => setShadbalaUnit("Rupas")}>
-                        Rupas
-                      </button>
+                      <button type="button" className={shadbalaUnit === "Virupas" ? "active" : ""} onClick={() => setShadbalaUnit("Virupas")}>Virupas</button>
+                      <button type="button" className={shadbalaUnit === "Rupas" ? "active" : ""} onClick={() => setShadbalaUnit("Rupas")}>Rupas</button>
                     </div>
                   </div>
                   <p className="ashtakDesc">
@@ -2238,9 +2168,7 @@ export default function Home() {
         }
         .subActive { color: #3d2208 !important; border-bottom-color: #ff8800 !important; font-weight: 800 !important; }
 
-        .modeToggleBar {
-          display: flex; gap: 8px; padding: 12px 14px 0;
-        }
+        .modeToggleBar { display: flex; gap: 8px; padding: 12px 14px 0; }
         .modeBtn, .modeActive {
           flex: 1; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
           border: 1px solid #e8b84b;
