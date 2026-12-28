@@ -9,6 +9,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type MainTab = "Basic" | "Charts" | "KP" | "Ashtakvarga" | "Dasha" | "Report";
 type ChartSubTab = "Lagna" | "Navamsa" | "Transit" | "Divisional";
 type PlanetView = "Sign" | "Nakshatra";
+type AshtakKey =
+  | "Sav"
+  | "Asc"
+  | "Jupiter"
+  | "Mars"
+  | "Mercury"
+  | "Moon"
+  | "Sun"
+  | "Venus"
+  | "Saturn";
+
+type DivKey =
+  | "D1" | "D2" | "D3" | "D4" | "D7" | "D9" | "D10" | "D12"
+  | "D16" | "D20" | "D24" | "D27" | "D30" | "D40" | "D45" | "D60";
 
 type CityRecord = {
   name: string;
@@ -34,8 +48,6 @@ type PlanetRow = {
   pada: number;
   d9SignIdx: number;
   d9SignName: string;
-  d10SignIdx: number;
-  d10SignName: string;
   speed: number;
   isRetro: boolean;
   dignity: string;
@@ -43,7 +55,7 @@ type PlanetRow = {
   subLord: string;
 };
 
-type DashaRow = {
+type DashaNode = {
   lord: string;
   start: Date;
   end: Date;
@@ -70,20 +82,44 @@ type KundaliResult = {
   lagnaDegInSign: number;
   lagnaD9SignIdx: number;
   lagnaD9SignName: string;
-  lagnaD10SignIdx: number;
-  lagnaD10SignName: string;
+  moonLon: number;
   moonNakshatra: string;
   moonPada: number;
+  birthLocal: Date;
   vara: string;
   tithi: string;
   yoga: string;
   karana: string;
   planets: PlanetRow[];
+  kpLagnaSignIdx: number;
+  kpPlanets: PlanetRow[];
   transitPlanets: PlanetRow[];
-  transitLagnaSignIdx: number;
-  dashas: DashaRow[];
-  savBySign: number[];
+  dashas: DashaNode[];
+  ashtakSets: Record<AshtakKey, number[]>;
 };
+
+const DIV_OPTIONS: { key: DivKey; label: string }[] = [
+  { key: "D1", label: "D1 — Rashi (Lagna)" },
+  { key: "D2", label: "D2 — Hora (Wealth)" },
+  { key: "D3", label: "D3 — Drekkana (Siblings)" },
+  { key: "D4", label: "D4 — Chaturthamsa (Property)" },
+  { key: "D7", label: "D7 — Saptamsa (Children)" },
+  { key: "D9", label: "D9 — Navamsa (Marriage/Dharma)" },
+  { key: "D10", label: "D10 — Dashamsa (Career)" },
+  { key: "D12", label: "D12 — Dwadasamsa (Parents)" },
+  { key: "D16", label: "D16 — Shodashamsa (Vehicles)" },
+  { key: "D20", label: "D20 — Vimsamsa (Spirituality)" },
+  { key: "D24", label: "D24 — Chaturvimsamsa (Education)" },
+  { key: "D27", label: "D27 — Saptavimsamsa (Strength)" },
+  { key: "D30", label: "D30 — Trimsamsa (Misfortunes)" },
+  { key: "D40", label: "D40 — Khavedamsa (Auspiciousness)" },
+  { key: "D45", label: "D45 — Akshavedamsa (General)" },
+  { key: "D60", label: "D60 — Shashtiamsa (Karma)" },
+];
+
+const ASHTAK_TABS: AshtakKey[] = [
+  "Sav", "Asc", "Jupiter", "Mars", "Mercury", "Moon", "Sun", "Venus", "Saturn",
+];
 
 const SIGNS = [
   "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
@@ -146,15 +182,58 @@ const OWN_SIGNS: Record<string, number[]> = {
 };
 
 const PLANET_COLORS: Record<string, string> = {
-  Sun: "#C47A00",
+  Sun: "#D46A00",
   Moon: "#3D4F63",
-  Mars: "#B82E2E",
+  Mars: "#C23616",
   Mercury: "#1E7A50",
-  Jupiter: "#9A6B00",
+  Jupiter: "#B37700",
   Venus: "#8A4F7D",
   Saturn: "#2B5B7A",
-  Rahu: "#4B3B2B",
-  Ketu: "#7A5230",
+  Rahu: "#4A2E14",
+  Ketu: "#8C4A12",
+};
+
+const BAV_RULES: Record<Exclude<AshtakKey, "Sav">, Record<string, number[]>> = {
+  Sun: {
+    Sun: [1, 2, 4, 7, 8, 9, 10, 11], Moon: [3, 6, 10, 11], Mars: [1, 2, 4, 7, 8, 9, 10, 11],
+    Mercury: [3, 5, 6, 9, 10, 11, 12], Jupiter: [5, 6, 9, 11], Venus: [6, 7, 12],
+    Saturn: [1, 2, 4, 7, 8, 9, 10, 11], Asc: [3, 4, 6, 10, 11, 12],
+  },
+  Moon: {
+    Sun: [3, 6, 7, 8, 10, 11], Moon: [1, 3, 6, 7, 10, 11], Mars: [2, 3, 5, 6, 9, 10, 11],
+    Mercury: [1, 3, 4, 5, 7, 8, 10, 11], Jupiter: [1, 4, 7, 8, 10, 11, 12], Venus: [3, 4, 5, 7, 9, 10, 11],
+    Saturn: [3, 5, 6, 11], Asc: [3, 6, 10, 11],
+  },
+  Mars: {
+    Sun: [3, 5, 6, 10, 11], Moon: [3, 6, 11], Mars: [1, 2, 4, 7, 8, 10, 11],
+    Mercury: [3, 5, 6, 11], Jupiter: [6, 10, 11, 12], Venus: [6, 8, 11, 12],
+    Saturn: [1, 4, 7, 8, 9, 10, 11], Asc: [1, 3, 6, 10, 11],
+  },
+  Mercury: {
+    Sun: [5, 6, 9, 11, 12], Moon: [2, 4, 6, 8, 10, 11], Mars: [1, 2, 4, 7, 8, 9, 10, 11],
+    Mercury: [1, 3, 5, 6, 9, 10, 11, 12], Jupiter: [6, 8, 11, 12], Venus: [1, 2, 3, 4, 5, 8, 9, 11],
+    Saturn: [1, 2, 4, 7, 8, 9, 10, 11], Asc: [1, 2, 4, 6, 8, 10, 11],
+  },
+  Jupiter: {
+    Sun: [1, 2, 3, 4, 7, 8, 9, 10, 11], Moon: [2, 5, 7, 9, 11], Mars: [1, 2, 4, 7, 8, 10, 11],
+    Mercury: [1, 2, 4, 5, 6, 9, 10, 11], Jupiter: [1, 2, 3, 4, 7, 8, 10, 11], Venus: [2, 5, 6, 9, 10, 11],
+    Saturn: [3, 5, 6, 12], Asc: [1, 2, 4, 5, 6, 7, 9, 10, 11],
+  },
+  Venus: {
+    Sun: [8, 11, 12], Moon: [1, 2, 3, 4, 5, 8, 9, 11, 12], Mars: [3, 4, 6, 9, 11, 12],
+    Mercury: [3, 5, 6, 9, 11], Jupiter: [5, 8, 9, 10, 11], Venus: [1, 2, 3, 4, 5, 8, 9, 10, 11],
+    Saturn: [3, 4, 5, 8, 9, 10, 11], Asc: [1, 2, 3, 4, 5, 8, 9, 11],
+  },
+  Saturn: {
+    Sun: [1, 2, 4, 7, 8, 10, 11], Moon: [3, 6, 11], Mars: [3, 5, 6, 10, 11, 12],
+    Mercury: [6, 8, 9, 10, 11, 12], Jupiter: [5, 6, 11, 12], Venus: [6, 11, 12],
+    Saturn: [3, 5, 6, 11], Asc: [1, 3, 4, 6, 10, 11],
+  },
+  Asc: {
+    Sun: [3, 4, 6, 10, 11, 12], Moon: [3, 6, 10, 11, 12], Mars: [1, 3, 6, 10, 11],
+    Mercury: [1, 2, 4, 6, 8, 10, 11], Jupiter: [1, 2, 4, 5, 6, 7, 9, 10, 11], Venus: [1, 2, 3, 4, 5, 8, 9],
+    Saturn: [1, 3, 4, 6, 10, 11], Asc: [3, 6, 10, 11],
+  },
 };
 
 const BUILTIN_CITIES: CityRecord[] = [
@@ -202,7 +281,7 @@ const BUILTIN_CITIES: CityRecord[] = [
 ];
 
 /* =========================================================================
-   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + ARC-SECOND NAVAMSA)
+   ASTRONOMICAL ENGINE (J2000 KEPLERIAN + NUTATION + SHODASHVARGA + BAV)
    ========================================================================= */
 
 const DEG2RAD = Math.PI / 180;
@@ -380,21 +459,47 @@ function getTropicalLongitudes(jd: number): Record<string, number> {
   return out;
 }
 
-function getNavamsaSignIndex(lon: number): number {
+function getVargaSignIndex(lon: number, div: DivKey): number {
   const totalArcSec = Math.floor(norm360(lon) * 3600);
   const signArcSec = 30 * 3600;
   const signIdx = Math.floor(totalArcSec / signArcSec);
-  const degInSignArcSec = totalArcSec % signArcSec;
-  const part = Math.min(8, Math.floor(degInSignArcSec / (signArcSec / 9)));
-  return ([0, 9, 6, 3][signIdx % 4] + part) % 12;
-}
+  const deg = (totalArcSec % signArcSec) / 3600;
+  const isOdd = signIdx % 2 === 0;
+  const mod3 = signIdx % 3;
+  const mod4 = signIdx % 4;
 
-function getDashamsaSignIndex(lon: number): number {
-  const norm = norm360(lon);
-  const signIdx = Math.floor(norm / 30);
-  const part = Math.min(9, Math.floor((norm % 30) / 3));
-  const start = signIdx % 2 === 0 ? signIdx : (signIdx + 8) % 12;
-  return (start + part) % 12;
+  switch (div) {
+    case "D1": return signIdx;
+    case "D2": return isOdd ? (deg < 15 ? 4 : 3) : (deg < 15 ? 3 : 4);
+    case "D3": return (signIdx + Math.min(2, Math.floor(deg / 10)) * 4) % 12;
+    case "D4": return (signIdx + Math.min(3, Math.floor(deg / 7.5)) * 3) % 12;
+    case "D7": return ((isOdd ? signIdx : signIdx + 6) + Math.min(6, Math.floor(deg / (30 / 7)))) % 12;
+    case "D9": return ([0, 9, 6, 3][mod4] + Math.min(8, Math.floor((totalArcSec % signArcSec) / (signArcSec / 9)))) % 12;
+    case "D10": return ((isOdd ? signIdx : signIdx + 8) + Math.min(9, Math.floor(deg / 3))) % 12;
+    case "D12": return (signIdx + Math.min(11, Math.floor(deg / 2.5))) % 12;
+    case "D16": return ((mod3 === 0 ? 0 : mod3 === 1 ? 4 : 8) + Math.min(15, Math.floor(deg / (30 / 16)))) % 12;
+    case "D20": return ((mod3 === 0 ? 0 : mod3 === 1 ? 8 : 4) + Math.min(19, Math.floor(deg / 1.5))) % 12;
+    case "D24": return ((isOdd ? 4 : 3) + Math.min(23, Math.floor(deg / 1.25))) % 12;
+    case "D27": return ([0, 3, 6, 9][mod4] + Math.min(26, Math.floor(deg / (30 / 27)))) % 12;
+    case "D30": {
+      if (isOdd) {
+        if (deg < 5) return 0;
+        if (deg < 10) return 10;
+        if (deg < 18) return 8;
+        if (deg < 25) return 2;
+        return 6;
+      }
+      if (deg < 5) return 1;
+      if (deg < 12) return 5;
+      if (deg < 20) return 11;
+      if (deg < 25) return 9;
+      return 7;
+    }
+    case "D40": return ((isOdd ? 0 : 6) + Math.min(39, Math.floor(deg / 0.75))) % 12;
+    case "D45": return ((mod3 === 0 ? 0 : mod3 === 1 ? 4 : 8) + Math.min(44, Math.floor(deg / (30 / 45)))) % 12;
+    case "D60": return (signIdx + Math.min(59, Math.floor(deg / 0.5))) % 12;
+    default: return signIdx;
+  }
 }
 
 function getKPSubLord(lon: number): string {
@@ -459,14 +564,13 @@ function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: numbe
     const nakSpan = 360 / 27;
     const nakshatraIdx = Math.floor(lon / nakSpan);
     const pada = Math.floor((lon % nakSpan) / (nakSpan / 4)) + 1;
-    const d9SignIdx = getNavamsaSignIndex(lon);
-    const d10SignIdx = getDashamsaSignIndex(lon);
+    const d9SignIdx = getVargaSignIndex(lon, "D9");
 
     return {
       key: name,
       name,
       abbr,
-      color: PLANET_COLORS[name] || "#2A1D12",
+      color: PLANET_COLORS[name] || "#4A2E14",
       lon,
       signIdx,
       signName: SIGNS[signIdx],
@@ -478,8 +582,6 @@ function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: numbe
       pada,
       d9SignIdx,
       d9SignName: SIGNS[d9SignIdx],
-      d10SignIdx,
-      d10SignName: SIGNS[d10SignIdx],
       speed,
       isRetro,
       dignity: getDignity(name, signIdx),
@@ -489,13 +591,13 @@ function computePlanetsForJD(jd: number, ayanSystem: string, lagnaSignIdx: numbe
   });
 }
 
-function computeVimshottari(moonLon: number, birthDate: Date): DashaRow[] {
+function computeMahadashas(moonLon: number, birthDate: Date): DashaNode[] {
   const nakSpan = 360 / 27;
   const nakIdx = Math.floor(moonLon / nakSpan);
   const fracRemaining = 1 - (moonLon % nakSpan) / nakSpan;
   const startLordIdx = nakIdx % 9;
   const nowMs = Date.now();
-  const rows: DashaRow[] = [];
+  const rows: DashaNode[] = [];
   let cursor = birthDate.getTime();
 
   for (let i = 0; i < 9; i++) {
@@ -514,17 +616,61 @@ function computeVimshottari(moonLon: number, birthDate: Date): DashaRow[] {
   return rows;
 }
 
-function computeSarvashtakvarga(planets: PlanetRow[], lagnaSignIdx: number): number[] {
-  // Lightweight baseline bindu distribution totaling 337 bindus across 12 signs
-  const sav = [28, 29, 27, 28, 28, 28, 27, 28, 28, 29, 28, 29];
-  planets.forEach((p) => {
-    if (p.name === "Rahu" || p.name === "Ketu") return;
-    sav[p.signIdx] += 1;
-    sav[(p.signIdx + 6) % 12] -= 1;
-  });
-  sav[lagnaSignIdx] += 1;
-  sav[(lagnaSignIdx + 11) % 12] -= 1;
-  return sav;
+function computeSubDashas(parent: DashaNode): DashaNode[] {
+  const totalMs = parent.end.getTime() - parent.start.getTime();
+  const startIdx = DASHA_LORDS.indexOf(parent.lord);
+  const nowMs = Date.now();
+  const rows: DashaNode[] = [];
+  let cursor = parent.start.getTime();
+
+  for (let i = 0; i < 9; i++) {
+    const idx = (startIdx + i) % 9;
+    const spanMs = totalMs * (DASHA_YEARS[idx] / 120);
+    const endMs = cursor + spanMs;
+    rows.push({
+      lord: DASHA_LORDS[idx],
+      start: new Date(cursor),
+      end: new Date(endMs),
+      years: Number((spanMs / (365.2425 * 24 * 3600 * 1000)).toFixed(3)),
+      isCurrent: nowMs >= cursor && nowMs < endMs,
+    });
+    cursor = endMs;
+  }
+  return rows;
+}
+
+function computeAshtakvargaSets(
+  planets: PlanetRow[],
+  lagnaSignIdx: number
+): Record<AshtakKey, number[]> {
+  const signMap: Record<string, number> = { Asc: lagnaSignIdx };
+  for (const p of planets) {
+    if (["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"].includes(p.name)) {
+      signMap[p.name] = p.signIdx;
+    }
+  }
+
+  const sources = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Asc"];
+  const sets = {} as Record<AshtakKey, number[]>;
+  const sav = Array.from({ length: 12 }, () => 0);
+
+  for (const target of Object.keys(BAV_RULES) as Exclude<AshtakKey, "Sav">[]) {
+    const counts = Array.from({ length: 12 }, () => 0);
+    const rules = BAV_RULES[target];
+    for (const src of sources) {
+      const srcSign = signMap[src];
+      const offsets = rules[src] || [];
+      for (const h of offsets) {
+        const idx = (srcSign + h - 1) % 12;
+        counts[idx] += 1;
+      }
+    }
+    sets[target] = counts;
+    for (let i = 0; i < 12; i++) sav[i] += counts[i];
+  }
+
+  sets.Sav = sav;
+  return sets;
 }
 
 /* =========================================================================
@@ -533,13 +679,7 @@ function computeSarvashtakvarga(planets: PlanetRow[], lagnaSignIdx: number): num
 
 type ChartToken = { label: string; color: string; retro?: boolean };
 
-function NorthIndianChart({
-  lagnaSignIdx,
-  buckets,
-}: {
-  lagnaSignIdx: number;
-  buckets: ChartToken[][];
-}) {
+function NorthIndianChart({ lagnaSignIdx, buckets }: { lagnaSignIdx: number; buckets: ChartToken[][] }) {
   const houses = [
     { x: 150, y: 78, sx: 150, sy: 122 },
     { x: 75, y: 36, sx: 75, sy: 62 },
@@ -557,47 +697,27 @@ function NorthIndianChart({
 
   return (
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="North Indian Kundli Chart">
-      <rect x="3" y="3" width="294" height="294" fill="#FFFDF7" stroke="#2A1D12" strokeWidth="1.6" />
-      <line x1="3" y1="3" x2="297" y2="297" stroke="#C99A2E" strokeWidth="1.1" />
-      <line x1="297" y1="3" x2="3" y2="297" stroke="#C99A2E" strokeWidth="1.1" />
-      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#C99A2E" strokeWidth="1.2" />
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
+      <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
+      <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
+      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
 
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
         const items = buckets[signIdx];
         const rows: ChartToken[][] = [];
-        for (let i = 0; i < items.length; i += 3) {
-          rows.push(items.slice(i, i + 3));
-        }
+        for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
 
         return (
           <g key={hIdx}>
-            <text
-              x={pos.sx}
-              y={pos.sy}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fontSize="11"
-              fontWeight="700"
-              fill="#2A1D12"
-            >
+            <text x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight="700" fill="#B35A00">
               {signIdx + 1}
             </text>
             {rows.map((row, rIdx) => (
-              <text
-                key={rIdx}
-                x={pos.x}
-                y={pos.y - (rows.length - 1) * 6 + rIdx * 13}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize="11"
-                fontWeight="700"
-              >
+              <text key={rIdx} x={pos.x} y={pos.y - (rows.length - 1) * 6 + rIdx * 13} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight="700">
                 {row.map((tok, tIdx) => (
                   <tspan key={tIdx} fill={tok.color}>
-                    {tIdx > 0 ? " " : ""}
-                    {tok.label}
-                    {tok.retro ? "®" : ""}
+                    {tIdx > 0 ? " " : ""}{tok.label}{tok.retro ? "®" : ""}
                   </tspan>
                 ))}
               </text>
@@ -620,36 +740,23 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
 
   return (
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="South Indian Kundli Chart">
-      <rect x="3" y="3" width="294" height="294" fill="#FFFDF7" stroke="#2A1D12" strokeWidth="1.6" />
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
       {cells.map(({ s, r, c }) => {
         const x = 3 + c * size;
         const y = 3 + r * size;
         const items = buckets[s];
         const rows: ChartToken[][] = [];
-        for (let i = 0; i < items.length; i += 2) {
-          rows.push(items.slice(i, i + 2));
-        }
+        for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
 
         return (
           <g key={s}>
-            <rect x={x} y={y} width={size} height={size} fill="none" stroke="#C99A2E" strokeWidth="1.1" />
-            <text x={x + 6} y={y + 13} fontSize="9.5" fontWeight="700" fill="#8C6A1A">
-              {SIGN_ABBR[s]}
-            </text>
+            <rect x={x} y={y} width={size} height={size} fill="none" stroke="#E88A1A" strokeWidth="1.1" />
+            <text x={x + 6} y={y + 13} fontSize="9.5" fontWeight="700" fill="#B35A00">{SIGN_ABBR[s]}</text>
             {rows.map((row, rIdx) => (
-              <text
-                key={rIdx}
-                x={x + size / 2}
-                y={y + 34 + rIdx * 13}
-                textAnchor="middle"
-                fontSize="10.5"
-                fontWeight="700"
-              >
+              <text key={rIdx} x={x + size / 2} y={y + 34 + rIdx * 13} textAnchor="middle" fontSize="10.5" fontWeight="700">
                 {row.map((tok, tIdx) => (
                   <tspan key={tIdx} fill={tok.color}>
-                    {tIdx > 0 ? " " : ""}
-                    {tok.label}
-                    {tok.retro ? "®" : ""}
+                    {tIdx > 0 ? " " : ""}{tok.label}{tok.retro ? "®" : ""}
                   </tspan>
                 ))}
               </text>
@@ -657,12 +764,34 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
           </g>
         );
       })}
-      <text x="150" y="145" textAnchor="middle" fontSize="12" fontWeight="800" fill="#C99A2E" letterSpacing="2">
-        MAUKSH
-      </text>
-      <text x="150" y="161" textAnchor="middle" fontSize="9" fill="#6E5A47">
-        SOUTH INDIAN
-      </text>
+      <text x="150" y="145" textAnchor="middle" fontSize="12" fontWeight="800" fill="#D97706" letterSpacing="2">MAUKSH</text>
+      <text x="150" y="161" textAnchor="middle" fontSize="9" fill="#7A4B1A">SOUTH INDIAN</text>
+    </svg>
+  );
+}
+
+function AshtakvargaDiamondChart({ lagnaSignIdx, bindusBySign }: { lagnaSignIdx: number; bindusBySign: number[] }) {
+  const houses = [
+    { x: 150, y: 106 }, { x: 75, y: 46 }, { x: 42, y: 84 }, { x: 96, y: 150 },
+    { x: 42, y: 218 }, { x: 75, y: 256 }, { x: 150, y: 196 }, { x: 225, y: 256 },
+    { x: 258, y: 218 }, { x: 204, y: 150 }, { x: 258, y: 84 }, { x: 225, y: 46 },
+  ];
+
+  return (
+    <svg viewBox="0 0 300 300" className="chartSvg" aria-label="Ashtakvarga Diamond Chart">
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.5" />
+      <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
+      <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
+      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
+
+      {houses.map((pos, hIdx) => {
+        const signIdx = (lagnaSignIdx + hIdx) % 12;
+        return (
+          <text key={hIdx} x={pos.x} y={pos.y} textAnchor="middle" dominantBaseline="middle" fontSize="14" fontWeight="700" fill="#4A2E14">
+            {bindusBySign[signIdx]}
+          </text>
+        );
+      })}
     </svg>
   );
 }
@@ -692,13 +821,18 @@ export default function Home() {
 
   const [ayanamsa, setAyanamsa] = useState("Lahiri");
 
-  // UI state matching screenshot layout
   const [result, setResult] = useState<KundaliResult | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>("Charts");
   const [chartSubTab, setChartSubTab] = useState<ChartSubTab>("Lagna");
   const [chartStyle, setChartStyle] = useState<"north" | "south">("north");
   const [planetView, setPlanetView] = useState<PlanetView>("Sign");
-  const [divChoice, setDivChoice] = useState<"D9" | "D10">("D9");
+  const [selectedDiv, setSelectedDiv] = useState<DivKey>("D9");
+  const [ashtakTab, setAshtakTab] = useState<AshtakKey>("Sav");
+
+  const [selMD, setSelMD] = useState<number | null>(null);
+  const [selAD, setSelAD] = useState<number | null>(null);
+  const [selPD, setSelPD] = useState<number | null>(null);
+
   const [error, setError] = useState("");
 
   const hour24 = useMemo(() => {
@@ -788,14 +922,16 @@ export default function Home() {
       const lagnaTropLon = getAscendantTropical(jd, selectedLat, selectedLng);
       const lagnaLon = norm360(lagnaTropLon - ayan);
       const lagnaSignIdx = Math.floor(lagnaLon / 30);
-      const lagnaD9SignIdx = getNavamsaSignIndex(lagnaLon);
-      const lagnaD10SignIdx = getDashamsaSignIndex(lagnaLon);
+      const lagnaD9SignIdx = getVargaSignIndex(lagnaLon, "D9");
 
       const planets = computePlanetsForJD(jd, ayanamsa, lagnaSignIdx);
+
+      const kpAyan = getAyanamsa(jd, "KP");
+      const kpLagnaSignIdx = Math.floor(norm360(lagnaTropLon - kpAyan) / 30);
+      const kpPlanets = computePlanetsForJD(jd, "KP", kpLagnaSignIdx);
+
       const sun = planets[0];
       const moon = planets[1];
-
-      // Panchang approximations from Sun & Moon
       const diff = norm360(moon.lon - sun.lon);
       const tithiIdx = Math.floor(diff / 12);
       const yogaIdx = Math.floor(norm360(moon.lon + sun.lon) / (360 / 27));
@@ -803,17 +939,14 @@ export default function Home() {
 
       const birthLocal = new Date(year, month - 1, day, hour24, min, sec);
       const birthUtc = new Date(birthLocal.getTime() - selectedTz * 3600 * 1000);
-      const dashas = computeVimshottari(moon.lon, birthLocal);
+      const dashas = computeMahadashas(moon.lon, birthLocal);
 
-      // Current transit snapshot
       const now = new Date();
       const nowJD = computeJD(
         now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
         now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds(), 0
       );
-      const transitAyan = getAyanamsa(nowJD, ayanamsa);
-      const transitLagnaIdx = Math.floor(norm360(getAscendantTropical(nowJD, selectedLat, selectedLng) - transitAyan) / 30);
-      const transitPlanets = computePlanetsForJD(nowJD, ayanamsa, transitLagnaIdx);
+      const transitPlanets = computePlanetsForJD(nowJD, ayanamsa, lagnaSignIdx);
 
       setResult({
         name: name.trim(),
@@ -834,20 +967,24 @@ export default function Home() {
         lagnaDegInSign: lagnaLon % 30,
         lagnaD9SignIdx,
         lagnaD9SignName: SIGNS[lagnaD9SignIdx],
-        lagnaD10SignIdx,
-        lagnaD10SignName: SIGNS[lagnaD10SignIdx],
+        moonLon: moon.lon,
         moonNakshatra: moon.nakshatraName,
         moonPada: moon.pada,
+        birthLocal,
         vara: VARAS[birthLocal.getDay()],
         tithi: TITHIS[tithiIdx] || TITHIS[0],
         yoga: YOGAS[yogaIdx] || YOGAS[0],
         karana: KARANAS[karanaIdx] || KARANAS[0],
         planets,
+        kpLagnaSignIdx,
+        kpPlanets,
         transitPlanets,
-        transitLagnaSignIdx: transitLagnaIdx,
         dashas,
-        savBySign: computeSarvashtakvarga(planets, lagnaSignIdx),
+        ashtakSets: computeAshtakvargaSets(planets, lagnaSignIdx),
       });
+      setSelMD(null);
+      setSelAD(null);
+      setSelPD(null);
       setMainTab("Charts");
       setChartSubTab("Lagna");
     } catch (e) {
@@ -869,39 +1006,47 @@ export default function Home() {
   function buildChartData(r: KundaliResult): { lagnaIdx: number; buckets: ChartToken[][]; title: string } {
     const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
     if (chartSubTab === "Lagna") {
-      buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#2A1D12" });
+      buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
       r.planets.forEach((p) =>
         buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
       );
-      return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Lagna Chart" };
+      return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Lagna Chart (D1)" };
     }
     if (chartSubTab === "Navamsa") {
-      buckets[r.lagnaD9SignIdx].push({ label: "Asc", color: "#2A1D12" });
+      buckets[r.lagnaD9SignIdx].push({ label: "Asc", color: "#4A2E14" });
       r.planets.forEach((p) =>
         buckets[p.d9SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
       );
       return { lagnaIdx: r.lagnaD9SignIdx, buckets, title: "Navamsa Chart (D9)" };
     }
     if (chartSubTab === "Transit") {
-      buckets[r.transitLagnaSignIdx].push({ label: "Asc", color: "#2A1D12" });
+      buckets[r.lagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
       r.transitPlanets.forEach((p) =>
         buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
       );
-      return { lagnaIdx: r.transitLagnaSignIdx, buckets, title: "Transit Chart (Gochar)" };
+      return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar on Natal Lagna)" };
     }
-    // Divisional D9 / D10
-    if (divChoice === "D10") {
-      buckets[r.lagnaD10SignIdx].push({ label: "Asc", color: "#2A1D12" });
-      r.planets.forEach((p) =>
-        buckets[p.d10SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
-      );
-      return { lagnaIdx: r.lagnaD10SignIdx, buckets, title: "Dashamsa Chart (D10)" };
-    }
-    buckets[r.lagnaD9SignIdx].push({ label: "Asc", color: "#2A1D12" });
-    r.planets.forEach((p) =>
-      buckets[p.d9SignIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
+    const divLagnaIdx = getVargaSignIndex(r.lagnaLon, selectedDiv);
+    buckets[divLagnaIdx].push({ label: "Asc", color: "#4A2E14" });
+    r.planets.forEach((p) => {
+      const sIdx = getVargaSignIndex(p.lon, selectedDiv);
+      buckets[sIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
+    });
+    const divMeta = DIV_OPTIONS.find((d) => d.key === selectedDiv);
+    return { lagnaIdx: divLagnaIdx, buckets, title: divMeta ? divMeta.label : selectedDiv };
+  }
+
+  function buildKPChartBuckets(r: KundaliResult): ChartToken[][] {
+    const buckets: ChartToken[][] = Array.from({ length: 12 }, () => []);
+    buckets[r.kpLagnaSignIdx].push({ label: "Asc", color: "#4A2E14" });
+    r.kpPlanets.forEach((p) =>
+      buckets[p.signIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" })
     );
-    return { lagnaIdx: r.lagnaD9SignIdx, buckets, title: "Navamsa Chart (D9)" };
+    return buckets;
+  }
+
+  function fmtDate(d: Date): string {
+    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   }
 
   return (
@@ -909,27 +1054,25 @@ export default function Home() {
       <div className="appFrame">
         {/* ================= HEADER ================= */}
         <header className="topHeader">
-          <button
-            type="button"
-            className="circleBtn"
-            onClick={() => (result ? setResult(null) : loadSample())}
-            aria-label={result ? "Back to birth details" : "Load sample"}
-          >
-            {result ? "‹" : "✦"}
-          </button>
+          {result ? (
+            <button type="button" className="circleBtn" onClick={() => setResult(null)} aria-label="Back to birth details">
+              ‹
+            </button>
+          ) : (
+            <div className="headerSpacer" aria-hidden="true" />
+          )}
 
           <div className="headerTitleWrap">
             <strong>{result ? "Kundli" : "MAUKSH Kundli"}</strong>
             {result && <span className="subName">{result.name}</span>}
           </div>
 
-          <button
-            type="button"
-            className="circleBtn"
-            onClick={() => (result ? window.print() : generate())}
-            aria-label="Share or print"
-          >
-            ↑
+          <button type="button" className="circleBtn" onClick={() => window.print()} aria-label="Print Kundli" title="Print">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
           </button>
         </header>
 
@@ -939,18 +1082,12 @@ export default function Home() {
             <div className="heroBadge">MAUKSH AI · FREE VEDIC KUNDLI</div>
             <h1>Generate your Janam Kundli</h1>
             <p className="lead">
-              Grounded Jyotish for self-awareness — D1, D9, KP, Ashtakvarga &amp; Vimshottari Dasha.
+              Grounded Jyotish for self-awareness — D1–D60, KP Chart, Ashtakvarga &amp; full Vimshottari Dasha.
             </p>
 
             <div className="field">
               <label htmlFor="name">FULL NAME</label>
-              <input
-                id="name"
-                type="text"
-                value={name}
-                placeholder="Enter full name"
-                onChange={(e) => setName(e.target.value)}
-              />
+              <input id="name" type="text" value={name} placeholder="Enter full name" onChange={(e) => setName(e.target.value)} />
             </div>
 
             <div className="field">
@@ -961,9 +1098,7 @@ export default function Home() {
             <div className="field">
               <div className="rowBetween">
                 <label>TIME OF BIRTH</label>
-                <span className="miniPill">
-                  {String(hour24).padStart(2, "0")}:{tobMin}:{tobSec} (24h)
-                </span>
+                <span className="miniPill">{String(hour24).padStart(2, "0")}:{tobMin}:{tobSec} (24h)</span>
               </div>
               <div className="timeRow">
                 <select value={tobHour} onChange={(e) => setTobHour(e.target.value)}>
@@ -1049,61 +1184,45 @@ export default function Home() {
         ) : (
           /* ================= KUNDLI DASHBOARD ================= */
           <main className="dashboard">
-            {/* Segmented Top Pill Bar */}
             <nav className="segmentedBar" aria-label="Kundli sections">
               {(["Basic", "Charts", "KP", "Ashtakvarga", "Dasha", "Report"] as MainTab[]).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  className={mainTab === tab ? "segActive" : ""}
-                  onClick={() => setMainTab(tab)}
-                >
+                <button key={tab} type="button" className={mainTab === tab ? "segActive" : ""} onClick={() => setMainTab(tab)}>
                   {tab}
                 </button>
               ))}
             </nav>
 
-            {/* ---------- CHARTS TAB ---------- */}
             {mainTab === "Charts" && (() => {
               const chartData = buildChartData(result);
               return (
                 <section className="tabContent">
                   <div className="subTabs">
                     {(["Lagna", "Navamsa", "Transit", "Divisional"] as ChartSubTab[]).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        className={chartSubTab === st ? "subActive" : ""}
-                        onClick={() => setChartSubTab(st)}
-                      >
+                      <button key={st} type="button" className={chartSubTab === st ? "subActive" : ""} onClick={() => setChartSubTab(st)}>
                         {st}
                       </button>
                     ))}
                   </div>
 
+                  {chartSubTab === "Divisional" && (
+                    <div className="divSelectorWrap">
+                      <select className="divSelect" value={selectedDiv} onChange={(e) => setSelectedDiv(e.target.value as DivKey)} aria-label="Select Divisional Chart">
+                        {DIV_OPTIONS.map((opt) => (
+                          <option key={opt.key} value={opt.key}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div className="sectionRow">
                     <h2 className="chartTitle">{chartData.title}</h2>
-                    {chartSubTab === "Divisional" && (
-                      <div className="divMiniToggle">
-                        <button type="button" className={divChoice === "D9" ? "active" : ""} onClick={() => setDivChoice("D9")}>D9</button>
-                        <button type="button" className={divChoice === "D10" ? "active" : ""} onClick={() => setDivChoice("D10")}>D10</button>
-                      </div>
-                    )}
                   </div>
 
                   <div className="toggleRow">
-                    <button
-                      type="button"
-                      className={chartStyle === "north" ? "pillYellow" : "pillMuted"}
-                      onClick={() => setChartStyle("north")}
-                    >
+                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
                       North Indian
                     </button>
-                    <button
-                      type="button"
-                      className={chartStyle === "south" ? "pillYellow" : "pillMuted"}
-                      onClick={() => setChartStyle("south")}
-                    >
+                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
                       South Indian
                     </button>
                   </div>
@@ -1116,22 +1235,13 @@ export default function Home() {
                     )}
                   </div>
 
-                  {/* PLANETS TABLE */}
                   <div className="planetsSection">
                     <h3 className="planetsHeading">Planets</h3>
                     <div className="planetToggleRow">
-                      <button
-                        type="button"
-                        className={planetView === "Sign" ? "outlineYellow" : "outlineMuted"}
-                        onClick={() => setPlanetView("Sign")}
-                      >
+                      <button type="button" className={planetView === "Sign" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Sign")}>
                         Sign
                       </button>
-                      <button
-                        type="button"
-                        className={planetView === "Nakshatra" ? "outlineYellow" : "outlineMuted"}
-                        onClick={() => setPlanetView("Nakshatra")}
-                      >
+                      <button type="button" className={planetView === "Nakshatra" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Nakshatra")}>
                         Nakshatra
                       </button>
                     </div>
@@ -1140,21 +1250,9 @@ export default function Home() {
                       <table className="kTable">
                         <thead>
                           {planetView === "Sign" ? (
-                            <tr>
-                              <th>Planet</th>
-                              <th>Sign</th>
-                              <th>Sign Lord</th>
-                              <th>Degree</th>
-                              <th>House</th>
-                            </tr>
+                            <tr><th>Planet</th><th>Sign</th><th>Sign Lord</th><th>Degree</th><th>House</th></tr>
                           ) : (
-                            <tr>
-                              <th>Planet</th>
-                              <th>Nakshatra</th>
-                              <th>Lord</th>
-                              <th>Pada</th>
-                              <th>D9</th>
-                            </tr>
+                            <tr><th>Planet</th><th>Nakshatra</th><th>Lord</th><th>Pada</th><th>D9</th></tr>
                           )}
                         </thead>
                         <tbody>
@@ -1197,7 +1295,6 @@ export default function Home() {
               );
             })()}
 
-            {/* ---------- BASIC TAB ---------- */}
             {mainTab === "Basic" && (
               <section className="tabContent pad">
                 <h2 className="chartTitle">Birth &amp; Panchang</h2>
@@ -1220,23 +1317,33 @@ export default function Home() {
               </section>
             )}
 
-            {/* ---------- KP TAB ---------- */}
             {mainTab === "KP" && (
               <section className="tabContent pad">
-                <h2 className="chartTitle">KP Planetary Lords</h2>
+                <h2 className="chartTitle">KP Chart (Krishnamurti Paddhati)</h2>
+                <div className="toggleRow">
+                  <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
+                    North Indian
+                  </button>
+                  <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
+                    South Indian
+                  </button>
+                </div>
+                <div className="chartWrap" style={{ marginBottom: 18 }}>
+                  {chartStyle === "north" ? (
+                    <NorthIndianChart lagnaSignIdx={result.kpLagnaSignIdx} buckets={buildKPChartBuckets(result)} />
+                  ) : (
+                    <SouthIndianChart buckets={buildKPChartBuckets(result)} />
+                  )}
+                </div>
+
+                <h3 className="planetsHeading">KP Planetary Significators</h3>
                 <div className="tableWrap">
                   <table className="kTable">
                     <thead>
-                      <tr>
-                        <th>Planet</th>
-                        <th>Sign Lord</th>
-                        <th>Star Lord</th>
-                        <th>Sub Lord</th>
-                        <th>Degree</th>
-                      </tr>
+                      <tr><th>Planet</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th><th>Degree</th></tr>
                     </thead>
                     <tbody>
-                      {result.planets.map((p) => (
+                      {result.kpPlanets.map((p) => (
                         <tr key={p.key}>
                           <td><strong style={{ color: p.color }}>{p.name}</strong></td>
                           <td>{p.signLord}</td>
@@ -1251,58 +1358,119 @@ export default function Home() {
               </section>
             )}
 
-            {/* ---------- ASHTAKVARGA TAB ---------- */}
-            {mainTab === "Ashtakvarga" && (
-              <section className="tabContent pad">
-                <h2 className="chartTitle">Sarvashtakvarga (Bindus)</h2>
-                <div className="savGrid">
-                  {SIGNS.map((s, idx) => (
-                    <div key={s} className="savCell">
-                      <span>{SIGN_ABBR[idx]}</span>
-                      <strong>{result.savBySign[idx]}</strong>
-                    </div>
-                  ))}
-                </div>
-                <p className="mutedNote">Total: {result.savBySign.reduce((a, b) => a + b, 0)} bindus across 12 rashis.</p>
-              </section>
-            )}
+            {mainTab === "Ashtakvarga" && (() => {
+              const activeScores = result.ashtakSets[ashtakTab];
+              const total = activeScores.reduce((a, b) => a + b, 0);
+              return (
+                <section className="tabContent pad">
+                  <h2 className="chartTitle">Ashtakvarga Chart</h2>
+                  <p className="ashtakDesc">
+                    Ashtakvarga assesses strength and patterns across the 12 signs relative to the 7 planets
+                    and Lagna. In Sarvashtakvarga (SAV), all Bhinnashtakvarga scores are overlaid and totalled.
+                  </p>
 
-            {/* ---------- DASHA TAB ---------- */}
-            {mainTab === "Dasha" && (
-              <section className="tabContent pad">
-                <h2 className="chartTitle">Vimshottari Mahadasha</h2>
-                <div className="dashaList">
-                  {result.dashas.map((d) => (
-                    <div key={d.lord} className={`dashaRow ${d.isCurrent ? "dashaActive" : ""}`}>
-                      <div>
-                        <strong>{d.lord}</strong>
-                        {d.isCurrent && <span className="currentTag">ACTIVE</span>}
+                  <div className="ashtakPills" role="tablist" aria-label="Ashtakvarga selector">
+                    {ASHTAK_TABS.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={ashtakTab === key ? "ashtakPillActive" : "ashtakPill"}
+                        onClick={() => setAshtakTab(key)}
+                      >
+                        {key}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="chartWrap">
+                    <AshtakvargaDiamondChart lagnaSignIdx={result.lagnaSignIdx} bindusBySign={activeScores} />
+                  </div>
+
+                  <div className="ashtakFooterRow">
+                    <span>{ashtakTab === "Sav" ? "Sarvashtakvarga (SAV)" : `${ashtakTab} BAV`}</span>
+                    <strong>Total: {total}</strong>
+                  </div>
+                </section>
+              );
+            })()}
+
+            {mainTab === "Dasha" && (() => {
+              const mdList = result.dashas;
+              const activeMD = selMD !== null ? mdList[selMD] : null;
+              const adList = activeMD ? computeSubDashas(activeMD) : [];
+              const activeAD = selAD !== null && adList[selAD] ? adList[selAD] : null;
+              const pdList = activeAD ? computeSubDashas(activeAD) : [];
+              const activePD = selPD !== null && pdList[selPD] ? pdList[selPD] : null;
+              const sdList = activePD ? computeSubDashas(activePD) : [];
+
+              return (
+                <section className="tabContent pad">
+                  <div className="rowBetween" style={{ marginBottom: 10 }}>
+                    <h2 className="chartTitle">
+                      {!activeMD && "Mahadasha (Tap to expand)"}
+                      {activeMD && !activeAD && `${activeMD.lord} — Antardasha`}
+                      {activeMD && activeAD && !activePD && `${activeMD.lord} › ${activeAD.lord} — Pratyantar`}
+                      {activeMD && activeAD && activePD && `${activeMD.lord} › ${activeAD.lord} › ${activePD.lord} — Sookshma`}
+                    </h2>
+                    {activeMD && (
+                      <button
+                        type="button"
+                        className="linkBtn"
+                        onClick={() => {
+                          if (selPD !== null) setSelPD(null);
+                          else if (selAD !== null) setSelAD(null);
+                          else setSelMD(null);
+                        }}
+                      >
+                        ‹ Back
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="dashaList">
+                    {!activeMD && mdList.map((d, i) => (
+                      <button key={d.lord} type="button" className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`} onClick={() => setSelMD(i)}>
+                        <div><strong>{d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
+                        <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
+                      </button>
+                    ))}
+
+                    {activeMD && !activeAD && adList.map((d, i) => (
+                      <button key={d.lord} type="button" className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`} onClick={() => setSelAD(i)}>
+                        <div><strong>{activeMD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
+                        <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
+                      </button>
+                    ))}
+
+                    {activeMD && activeAD && !activePD && pdList.map((d, i) => (
+                      <button key={d.lord} type="button" className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`} onClick={() => setSelPD(i)}>
+                        <div><strong>{activeMD.lord} / {activeAD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
+                        <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)} ›</span>
+                      </button>
+                    ))}
+
+                    {activeMD && activeAD && activePD && sdList.map((d) => (
+                      <div key={d.lord} className={`dashaRowBtn ${d.isCurrent ? "dashaActive" : ""}`}>
+                        <div><strong>{activeMD.lord} / {activeAD.lord} / {activePD.lord} / {d.lord}</strong>{d.isCurrent && <span className="currentTag">ACTIVE</span>}</div>
+                        <span className="dashaDates">{fmtDate(d.start)} – {fmtDate(d.end)}</span>
                       </div>
-                      <span className="dashaDates">
-                        {d.start.toLocaleDateString("en-IN", { month: "short", year: "numeric" })} –{" "}
-                        {d.end.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+                    ))}
+                  </div>
+                </section>
+              );
+            })()}
 
-            {/* ---------- REPORT TAB ---------- */}
             {mainTab === "Report" && (
               <section className="tabContent pad">
                 <h2 className="chartTitle">MAUKSH Summary</h2>
                 <div className="reportCard">
                   <p>
                     <strong>{result.name}</strong> has a <strong>{result.lagnaSignName}</strong> Ascendant
-                    ({formatDMS(result.lagnaDegInSign)}) and Moon in{" "}
-                    <strong>{result.moonNakshatra}</strong> (Pada {result.moonPada}).
+                    ({formatDMS(result.lagnaDegInSign)}) and Moon in <strong>{result.moonNakshatra}</strong> (Pada {result.moonPada}).
                   </p>
                   <p>
                     Navamsa (D9) Lagna falls in <strong>{result.lagnaD9SignName}</strong>, and the current
-                    Vimshottari period is{" "}
-                    <strong>{result.dashas.find((d) => d.isCurrent)?.lord || result.dashas[0]?.lord}</strong>{" "}
-                    Mahadasha.
+                    Vimshottari period is <strong>{result.dashas.find((d) => d.isCurrent)?.lord || result.dashas[0]?.lord}</strong> Mahadasha.
                   </p>
                   <p className="mutedNote">
                     Jyotish serves as a lamp for self-awareness and pattern recognition — not fatalistic prediction.
@@ -1317,328 +1485,197 @@ export default function Home() {
       <style jsx>{`
         .shell {
           min-height: 100vh;
-          background: #f5f0e6;
+          background: linear-gradient(180deg, #fff5dc 0%, #f9e6b8 100%);
           display: flex;
           justify-content: center;
-          padding: 0;
           font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          color: #2a1d12;
+          color: #4a2e14;
         }
         .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
         .appFrame {
           width: 100%;
           max-width: 460px;
           min-height: 100vh;
-          background: #fffdf7;
-          box-shadow: 0 12px 48px rgba(42, 29, 18, 0.08);
+          background: #fffdf6;
+          box-shadow: 0 14px 48px rgba(138, 74, 0, 0.14);
           padding-bottom: 32px;
         }
         .topHeader {
           position: sticky;
           top: 0;
           z-index: 40;
-          background: #fffdf7;
-          border-bottom: 1px solid #efe7d6;
+          background: #fff9ea;
+          border-bottom: 1px solid #f2d593;
           padding: 12px 16px;
           display: flex;
           align-items: center;
           justify-content: space-between;
         }
+        .headerSpacer { width: 40px; height: 40px; }
         .circleBtn {
           width: 40px;
           height: 40px;
           border-radius: 50%;
-          border: 1px solid #e6dcc8;
-          background: #fffdf7;
-          color: #2a1d12;
+          border: 1px solid #e8b84b;
+          background: #fffdf6;
+          color: #4a2e14;
           font-size: 20px;
           display: grid;
           place-items: center;
           cursor: pointer;
         }
         .headerTitleWrap { text-align: center; display: flex; flex-direction: column; }
-        .headerTitleWrap strong { font-size: 18px; font-weight: 700; color: #2a1d12; }
-        .subName { font-size: 11px; color: #6e5a47; }
+        .headerTitleWrap strong { font-size: 18px; font-weight: 800; color: #4a2e14; }
+        .subName { font-size: 11px; color: #8c5200; }
 
-        /* Form */
         .formBody { padding: 24px 18px; }
         .heroBadge {
           display: inline-block;
-          background: #f6ebc9;
-          color: #7a5800;
+          background: linear-gradient(90deg, #ffcf33, #ff9900);
+          color: #3d2208;
           font-size: 10px;
           font-weight: 800;
           letter-spacing: 0.14em;
-          padding: 5px 10px;
+          padding: 5px 11px;
           border-radius: 99px;
           margin-bottom: 10px;
         }
-        h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.03em; }
-        .lead { margin: 0 0 22px; font-size: 13px; color: #6e5a47; line-height: 1.5; }
+        h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.03em; color: #3d2208; }
+        .lead { margin: 0 0 22px; font-size: 13px; color: #7a4b1a; line-height: 1.5; }
         .field { margin-bottom: 16px; position: relative; }
-        .field label {
-          display: block;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          color: #6e5a47;
-          margin-bottom: 6px;
-        }
+        .field label { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: #8c5200; margin-bottom: 6px; }
         .rowBetween { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .rowBetween label { margin-bottom: 0; }
-        .miniPill { font-size: 10px; font-weight: 700; background: #f6ebc9; color: #6b4e00; padding: 2px 8px; border-radius: 99px; }
-        .linkBtn { border: 0; background: none; color: #9a7000; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
-        .field input, .field select {
+        .miniPill { font-size: 10px; font-weight: 700; background: #ffe7a8; color: #6e3b00; padding: 2px 8px; border-radius: 99px; }
+        .linkBtn { border: 0; background: none; color: #c45a00; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
+        .field input, .field select, .divSelect {
           width: 100%;
           height: 46px;
-          border: 1px solid #dfd3ba;
+          border: 1px solid #ecc672;
           border-radius: 12px;
           background: #fffefa;
-          color: #2a1d12;
+          color: #3d2208;
           padding: 0 12px;
           font-size: 14px;
           outline: none;
         }
-        .field input:focus, .field select:focus { border-color: #e6b800; box-shadow: 0 0 0 3px rgba(230, 184, 0, 0.18); }
+        .field input:focus, .field select:focus, .divSelect:focus {
+          border-color: #ff9900;
+          box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.2);
+        }
         .timeRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         .coordsRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-        .coordText { display: block; margin-top: 5px; font-size: 11px; color: #6e5a47; }
+        .coordText { display: block; margin-top: 5px; font-size: 11px; color: #8c5200; }
         .dropdown {
-          position: absolute;
-          left: 0;
-          right: 0;
-          top: 70px;
-          background: #fffdf7;
-          border: 1px solid #dfd3ba;
-          border-radius: 12px;
-          box-shadow: 0 12px 28px rgba(42, 29, 18, 0.12);
-          z-index: 30;
-          max-height: 220px;
-          overflow-y: auto;
+          position: absolute; left: 0; right: 0; top: 70px;
+          background: #fffdf6; border: 1px solid #ecc672; border-radius: 12px;
+          box-shadow: 0 12px 28px rgba(138, 74, 0, 0.16); z-index: 30; max-height: 220px; overflow-y: auto;
         }
         .dropdown button {
-          width: 100%;
-          padding: 10px 12px;
-          border: 0;
-          border-bottom: 1px solid #f0e8d8;
-          background: transparent;
-          display: flex;
-          justify-content: space-between;
-          font-size: 13px;
-          color: #2a1d12;
-          cursor: pointer;
-          text-align: left;
+          width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #faecc8;
+          background: transparent; display: flex; justify-content: space-between;
+          font-size: 13px; color: #3d2208; cursor: pointer; text-align: left;
         }
-        .dropdown button:hover { background: #faf2dc; }
-        .dropdown small { color: #6e5a47; font-size: 11px; }
-        .searching { padding: 10px 12px; font-size: 12px; color: #9a7000; }
+        .dropdown button:hover { background: #fff0c2; }
+        .dropdown small { color: #8c5200; font-size: 11px; }
+        .searching { padding: 10px 12px; font-size: 12px; color: #c45a00; }
         .error { background: #fff0ec; color: #a64432; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; }
         .primaryBtn {
-          width: 100%;
-          height: 50px;
-          border: 0;
-          border-radius: 14px;
-          background: #e6b800;
-          color: #2a1d12;
-          font-size: 15px;
-          font-weight: 800;
-          cursor: pointer;
+          width: 100%; height: 50px; border: 0; border-radius: 14px;
+          background: linear-gradient(90deg, #ffd000, #ff8800);
+          color: #2d1704; font-size: 15px; font-weight: 800; cursor: pointer;
+          box-shadow: 0 6px 18px rgba(255, 136, 0, 0.25);
         }
         .primaryBtn:disabled { opacity: 0.45; cursor: not-allowed; }
         .ghostSampleBtn {
-          width: 100%;
-          margin-top: 10px;
-          height: 40px;
-          border: 1px solid #e0d4bc;
-          border-radius: 12px;
-          background: transparent;
-          color: #6e5a47;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
+          width: 100%; margin-top: 10px; height: 40px;
+          border: 1px solid #e8b84b; border-radius: 12px;
+          background: #fff9ea; color: #7a4b1a; font-size: 13px; font-weight: 600; cursor: pointer;
         }
 
-        /* Dashboard */
         .segmentedBar {
-          display: flex;
-          overflow-x: auto;
-          margin: 12px 12px 0;
-          border: 1px solid #dfd3ba;
-          border-radius: 10px;
-          background: #fffdf7;
+          display: flex; overflow-x: auto; margin: 12px 12px 0;
+          border: 1px solid #e8b84b; border-radius: 10px; background: #fff9ea;
         }
         .segmentedBar button {
-          flex: 1 0 auto;
-          padding: 10px 12px;
-          border: 0;
-          border-right: 1px solid #e9e0ce;
-          background: transparent;
-          color: #2a1d12;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
+          flex: 1 0 auto; padding: 10px 12px; border: 0; border-right: 1px solid #f2d593;
+          background: transparent; color: #4a2e14; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
         }
         .segmentedBar button:last-child { border-right: 0; }
-        .segActive { background: #e6b800 !important; color: #2a1d12 !important; font-weight: 700 !important; }
+        .segActive { background: linear-gradient(90deg, #ffd000, #ff9900) !important; color: #2d1704 !important; font-weight: 800 !important; }
 
-        .subTabs {
-          display: flex;
-          border-bottom: 1px solid #efe7d6;
-          margin-top: 12px;
-        }
+        .subTabs { display: flex; border-bottom: 1px solid #f2d593; margin-top: 12px; }
         .subTabs button {
-          flex: 1;
-          padding: 12px 4px;
-          border: 0;
-          border-bottom: 2.5px solid transparent;
-          background: transparent;
-          color: #6e5a47;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
+          flex: 1; padding: 12px 4px; border: 0; border-bottom: 2.5px solid transparent;
+          background: transparent; color: #8c5200; font-size: 14px; font-weight: 600; cursor: pointer;
         }
-        .subActive { color: #2a1d12 !important; border-bottom-color: #e6b800 !important; font-weight: 700 !important; }
-
-        .sectionRow {
-          padding: 16px 14px 8px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-        .chartTitle { margin: 0; font-size: 18px; font-weight: 700; color: #2a1d12; }
-        .divMiniToggle { display: flex; gap: 6px; }
-        .divMiniToggle button {
-          border: 1px solid #dfd3ba;
-          background: #fffdf7;
-          padding: 4px 10px;
-          border-radius: 6px;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .divMiniToggle button.active { background: #e6b800; border-color: #e6b800; }
+        .subActive { color: #3d2208 !important; border-bottom-color: #ff8800 !important; font-weight: 800 !important; }
+        .divSelectorWrap { padding: 12px 14px 0; }
+        .sectionRow { padding: 14px 14px 6px; display: flex; justify-content: space-between; align-items: center; }
+        .chartTitle { margin: 0; font-size: 17px; font-weight: 800; color: #3d2208; }
 
         .toggleRow { display: flex; justify-content: center; gap: 12px; margin: 10px 0 14px; }
-        .pillYellow, .pillMuted {
-          padding: 9px 22px;
-          border-radius: 10px;
-          border: 0;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-        .pillYellow { background: #e6b800; color: #2a1d12; }
-        .pillMuted { background: #ebe5d8; color: #4a3a2c; }
+        .pillYellow, .pillMuted { padding: 9px 22px; border-radius: 10px; border: 0; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .pillYellow { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; }
+        .pillMuted { background: #f6ead0; color: #6e3b00; }
 
         .chartWrap { padding: 0 10px; }
         .chartSvg { width: 100%; height: auto; display: block; }
 
         .planetsSection { padding: 20px 14px 0; }
-        .planetsHeading { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+        .planetsHeading { margin: 0 0 10px; font-size: 17px; font-weight: 800; color: #3d2208; }
         .planetToggleRow { display: flex; gap: 10px; margin-bottom: 14px; }
-        .outlineYellow, .outlineMuted {
-          padding: 8px 20px;
-          border-radius: 99px;
-          background: #fffdf7;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-        .outlineYellow { border: 1.5px solid #e6b800; color: #2a1d12; }
-        .outlineMuted { border: 1px solid #b8ab98; color: #4a3a2c; }
+        .outlineYellow, .outlineMuted { padding: 8px 20px; border-radius: 99px; background: #fffdf6; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .outlineYellow { border: 1.5px solid #ff9900; color: #3d2208; background: #fff4d1; }
+        .outlineMuted { border: 1px solid #d9b56c; color: #7a4b1a; }
 
-        .tableWrap {
-          border: 1px solid #e9dfca;
-          border-radius: 12px;
-          overflow: hidden;
-          background: #fffdf7;
-        }
+        .tableWrap { border: 1px solid #ecc672; border-radius: 12px; overflow: hidden; background: #fffdf6; }
         .kTable { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .kTable thead tr { background: #f6ebc9; }
-        .kTable th {
-          padding: 11px 6px;
-          font-size: 12px;
-          font-weight: 700;
-          color: #2a1d12;
-          text-align: center;
-          border-bottom: 1px solid #e9dfca;
-        }
-        .kTable td {
-          padding: 10px 6px;
-          text-align: center;
-          border-bottom: 1px solid #f0e8d8;
-          color: #2a1d12;
-        }
+        .kTable thead tr { background: linear-gradient(90deg, #ffe38a, #ffd073); }
+        .kTable th { padding: 11px 6px; font-size: 12px; font-weight: 800; color: #3d2208; text-align: center; border-bottom: 1px solid #e8b84b; }
+        .kTable td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #faecc8; color: #3d2208; }
         .kTable tr:last-child td { border-bottom: 0; }
-        .rDot { font-size: 9px; margin-left: 2px; color: #b82e2e; font-weight: 800; }
+        .rDot { font-size: 9px; margin-left: 2px; color: #c23616; font-weight: 800; }
 
         .pad { padding: 16px 14px; }
         .infoGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
-        .infoCard {
-          background: #faf6ee;
-          border: 1px solid #e9dfca;
-          border-radius: 12px;
-          padding: 12px;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-        .infoCard span { font-size: 10px; text-transform: uppercase; color: #6e5a47; font-weight: 700; letter-spacing: 0.08em; }
-        .infoCard strong { font-size: 14px; color: #2a1d12; }
-        .diagBox {
-          margin-top: 14px;
-          padding: 12px;
-          border-radius: 12px;
-          background: #f6ebc9;
-          font-size: 12px;
-          color: #2a1d12;
-        }
+        .infoCard { background: #fff9ea; border: 1px solid #ecc672; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+        .infoCard span { font-size: 10px; text-transform: uppercase; color: #8c5200; font-weight: 700; letter-spacing: 0.08em; }
+        .infoCard strong { font-size: 14px; color: #3d2208; }
+        .diagBox { margin-top: 14px; padding: 12px; border-radius: 12px; background: #ffe9ad; border: 1px solid #e8b84b; font-size: 12px; color: #3d2208; }
         .diagBox p { margin: 4px 0 0; }
 
-        .savGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-        .savCell {
-          background: #faf6ee;
-          border: 1px solid #e9dfca;
-          border-radius: 10px;
-          padding: 12px;
-          text-align: center;
+        .ashtakDesc { margin: 8px 0 14px; font-size: 13px; line-height: 1.55; color: #6e3b00; }
+        .ashtakPills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 14px; scrollbar-width: none; }
+        .ashtakPills::-webkit-scrollbar { display: none; }
+        .ashtakPill, .ashtakPillActive {
+          flex: 0 0 auto; padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
+          cursor: pointer; border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
         }
-        .savCell span { display: block; font-size: 11px; color: #6e5a47; font-weight: 700; }
-        .savCell strong { font-size: 18px; color: #2a1d12; }
-        .mutedNote { font-size: 12px; color: #6e5a47; margin-top: 10px; }
+        .ashtakPillActive { background: linear-gradient(90deg, #ffd000, #ff9900); border-color: #ff9900; color: #2d1704; }
+        .ashtakFooterRow {
+          margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+          background: #ffe9ad; border: 1px solid #e8b84b; display: flex; justify-content: space-between; font-size: 13px; color: #3d2208;
+        }
 
-        .dashaList { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-        .dashaRow {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 12px 14px;
-          border: 1px solid #e9dfca;
-          border-radius: 12px;
-          background: #faf6ee;
-          font-size: 13px;
+        .mutedNote { font-size: 12px; color: #7a4b1a; margin-top: 10px; }
+        .dashaList { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        .dashaRowBtn {
+          width: 100%; display: flex; justify-content: space-between; align-items: center;
+          padding: 12px 14px; border: 1px solid #ecc672; border-radius: 12px;
+          background: #fff9ea; font-size: 13px; color: #3d2208; cursor: pointer; text-align: left;
         }
-        .dashaActive { border-color: #e6b800; background: #f6ebc9; }
-        .currentTag {
-          margin-left: 8px;
-          font-size: 9px;
-          font-weight: 800;
-          background: #2a1d12;
-          color: #e6b800;
-          padding: 2px 6px;
-          border-radius: 99px;
-        }
-        .dashaDates { font-size: 12px; color: #6e5a47; }
+        .dashaActive { border-color: #ff8800; background: #ffe59e; }
+        .currentTag { margin-left: 8px; font-size: 9px; font-weight: 800; background: #c45a00; color: #fffdf6; padding: 2px 6px; border-radius: 99px; }
+        .dashaDates { font-size: 11.5px; color: #7a4b1a; }
+        .reportCard { margin-top: 12px; padding: 16px; border: 1px solid #ecc672; border-radius: 14px; background: #fff9ea; font-size: 14px; line-height: 1.6; }
 
-        .reportCard {
-          margin-top: 12px;
-          padding: 16px;
-          border: 1px solid #e9dfca;
-          border-radius: 14px;
-          background: #faf6ee;
-          font-size: 14px;
-          line-height: 1.6;
+        @media print {
+          .topHeader, .segmentedBar, .subTabs, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn {
+            display: none !important;
+          }
+          .shell { background: #fff !important; }
+          .appFrame { box-shadow: none !important; max-width: 100% !important; }
         }
       `}</style>
     </div>
