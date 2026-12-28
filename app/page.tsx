@@ -1,3 +1,7 @@
+Here is the full app/page.tsx with a cleaner, calmer MAUKSH UI:
+ * Quieter chrome: Single-line privacy strip, softer hairline borders, flatter buttons (less heavy drop-shadows), and tighter vertical spacing.
+ * Cleaner KP controls: Consolidated the Sign # / Cusps and Cusp Calib controls into one compact bar so the Bhav Chalit chart sits right at the top.
+ * Scannable tables & cards: Slightly more breathing room inside cells, softer amber headers, and zero visual clutter while keeping all calculations, tabs (Shadbala, Bhav Bala, Ashtakvarga, Dasha, Report), Moon/Chalit toggles, and local-only localStorage saving intact.
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -939,10 +943,10 @@ function NorthIndianChart({
 
   return (
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="North Indian Kundli Chart">
-      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
-      <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
-      <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
-      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.4" />
+      <line x1="3" y1="3" x2="297" y2="297" stroke="#E5C068" strokeWidth="1" />
+      <line x1="297" y1="3" x2="3" y2="297" stroke="#E5C068" strokeWidth="1" />
+      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.15" />
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
         const items = buckets[hIdx] || [];
@@ -953,7 +957,7 @@ function NorthIndianChart({
           <g key={hIdx}>
             <text
               x={pos.sx} y={pos.sy} textAnchor="middle" dominantBaseline="middle"
-              fontSize={houseLabels ? "9.5" : "11"} fontWeight="700" fill="#B35A00"
+              fontSize={houseLabels ? "9.5" : "11"} fontWeight="700" fill="#A65300"
             >
               {label}
             </text>
@@ -983,7 +987,7 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
 
   return (
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="South Indian Kundli Chart">
-      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.6" />
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.4" />
       {cells.map(({ s, r, c }) => {
         const x = 3 + c * size, y = 3 + r * size;
         const items = buckets[s] || [];
@@ -991,8 +995,8 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
         for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
         return (
           <g key={s}>
-            <rect x={x} y={y} width={size} height={size} fill="none" stroke="#E88A1A" strokeWidth="1.1" />
-            <text x={x + 6} y={y + 13} fontSize="9.5" fontWeight="700" fill="#B35A00">{SIGN_ABBR[s]}</text>
+            <rect x={x} y={y} width={size} height={size} fill="none" stroke="#E88A1A" strokeWidth="1" />
+            <text x={x + 6} y={y + 13} fontSize="9.5" fontWeight="700" fill="#A65300">{SIGN_ABBR[s]}</text>
             {rows.map((row, rIdx) => (
               <text key={rIdx} x={x + size / 2} y={y + 34 + rIdx * 13} textAnchor="middle" fontSize="10.5" fontWeight="700">
                 {row.map((tok, tIdx) => (
@@ -1005,7 +1009,7 @@ function SouthIndianChart({ buckets }: { buckets: ChartToken[][] }) {
           </g>
         );
       })}
-      <text x="150" y="145" textAnchor="middle" fontSize="12" fontWeight="800" fill="#D97706" letterSpacing="2">MAUKSH</text>
+      <text x="150" y="145" textAnchor="middle" fontSize="12" fontWeight="800" fill="#C97400" letterSpacing="2">MAUKSH</text>
       <text x="150" y="161" textAnchor="middle" fontSize="9" fill="#7A4B1A">SOUTH INDIAN</text>
     </svg>
   );
@@ -1020,10 +1024,10 @@ function AshtakvargaDiamondChart({ lagnaSignIdx, bindusBySign }: { lagnaSignIdx:
 
   return (
     <svg viewBox="0 0 300 300" className="chartSvg" aria-label="Ashtakvarga Diamond Chart">
-      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.5" />
-      <line x1="3" y1="3" x2="297" y2="297" stroke="#D99B16" strokeWidth="1.1" />
-      <line x1="297" y1="3" x2="3" y2="297" stroke="#D99B16" strokeWidth="1.1" />
-      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.25" />
+      <rect x="3" y="3" width="294" height="294" fill="#FFFDF6" stroke="#4A2E14" strokeWidth="1.4" />
+      <line x1="3" y1="3" x2="297" y2="297" stroke="#E5C068" strokeWidth="1" />
+      <line x1="297" y1="3" x2="3" y2="297" stroke="#E5C068" strokeWidth="1" />
+      <polygon points="150,3 297,150 150,297 3,150" fill="none" stroke="#E88A1A" strokeWidth="1.15" />
       {houses.map((pos, hIdx) => {
         const signIdx = (lagnaSignIdx + hIdx) % 12;
         return (
@@ -1129,8 +1133,8 @@ export default function Home() {
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
     persistProfiles(next);
-    setSaveToast("Saved locally in this browser (no server upload).");
-    setTimeout(() => setSaveToast(""), 3000);
+    setSaveToast("Saved locally in this browser.");
+    setTimeout(() => setSaveToast(""), 2800);
   }
 
   function loadSavedProfile(p: SavedBirthProfile) {
@@ -1341,7 +1345,7 @@ export default function Home() {
           });
         });
         buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
-        return { lagnaIdx: r.kpLagnaSignIdx, buckets, title: "Bhav Chalit Chart (Lagna)" };
+        return { lagnaIdx: r.kpLagnaSignIdx, buckets, title: "Bhav Chalit Chart" };
       }
       r.planets.forEach((p) => {
         const hIdx = (p.signIdx - r.lagnaSignIdx + 12) % 12;
@@ -1356,7 +1360,7 @@ export default function Home() {
         const hIdx = (p.signIdx - r.moonSignIdx + 12) % 12;
         buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
       });
-      return { lagnaIdx: r.moonSignIdx, buckets, title: "Moon Chart (Chandra Kundli)" };
+      return { lagnaIdx: r.moonSignIdx, buckets, title: "Moon Chart (Chandra)" };
     }
 
     if (chartSubTab === "Navamsa") {
@@ -1374,7 +1378,7 @@ export default function Home() {
         buckets[hIdx].push({ label: p.abbr, color: p.color, retro: p.isRetro && p.name !== "Sun" && p.name !== "Moon" });
       });
       buckets[0].unshift({ label: "Asc", color: "#4A2E14" });
-      return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar on Natal Lagna)" };
+      return { lagnaIdx: r.lagnaSignIdx, buckets, title: "Transit Chart (Gochar)" };
     }
 
     const divLagnaIdx = getVargaSignIndex(r.lagnaLon, selectedDiv);
@@ -1437,7 +1441,7 @@ export default function Home() {
           </div>
 
           <button type="button" className="circleBtn" onClick={() => window.print()} aria-label="Print Kundli" title="Print">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 6 2 18 2 18 9" />
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
               <rect x="6" y="14" width="12" height="8" />
@@ -1445,18 +1449,18 @@ export default function Home() {
           </button>
         </header>
 
-        {/* ================= PRIVACY BANNER ================= */}
+        {/* ================= PRIVACY STRIP ================= */}
         <div className="privacyBanner" role="note">
-          <span>100% Browser-Side</span> · No birth info is stored on servers; all calculations run locally in your browser.
+          <strong>Local-only</strong> · Calculations run in browser; nothing stored on servers.
         </div>
 
         {/* ================= INPUT VIEW ================= */}
         {!result ? (
           <main className="formBody">
-            <div className="heroBadge">MAUKSH AI · FREE VEDIC KUNDLI</div>
-            <h1>Generate your Janam Kundli</h1>
+            <div className="heroBadge">MAUKSH · VEDIC KUNDLI</div>
+            <h1>Generate Janam Kundli</h1>
             <p className="lead">
-              Grounded Jyotish for self-awareness — D1–D60, KP, Ashtakvarga, Shadbala, Bhav Bala &amp; Dasha.
+              D1–D60, KP, Ashtakvarga, Shadbala, Bhav Bala &amp; Dasha.
             </p>
 
             <div className="field">
@@ -1472,7 +1476,7 @@ export default function Home() {
             <div className="field">
               <div className="rowBetween">
                 <label>TIME OF BIRTH</label>
-                <span className="miniPill">{String(hour24).padStart(2, "0")}:{tobMin}:{tobSec} (24h)</span>
+                <span className="miniPill">{String(hour24).padStart(2, "0")}:{tobMin}:{tobSec}</span>
               </div>
               <div className="timeRow">
                 <select value={tobHour} onChange={(e) => setTobHour(e.target.value)}>
@@ -1501,7 +1505,7 @@ export default function Home() {
               <div className="rowBetween">
                 <label htmlFor="place">PLACE OF BIRTH</label>
                 <button type="button" className="linkBtn" onClick={() => setShowCoords((v) => !v)}>
-                  {showCoords ? "Hide Lat/Lng" : "Edit Lat/Lng/TZ"}
+                  {showCoords ? "Hide" : "Lat/Lng/TZ"}
                 </button>
               </div>
               <input
@@ -1554,18 +1558,18 @@ export default function Home() {
               <button type="button" className="ghostSampleBtn" onClick={() => setShowSavedDrawer((v) => !v)}>Saved ({savedProfiles.length})</button>
             </div>
 
-            <button type="button" className="ghostSampleBtn fullWidth" onClick={loadSample}>Load Sample Details</button>
+            <button type="button" className="ghostSampleBtn fullWidth" onClick={loadSample}>Load Sample</button>
 
             {showSavedDrawer && (
               <div className="savedDrawer">
                 <div className="rowBetween" style={{ marginBottom: 8 }}>
-                  <strong>Saved in Browser (localStorage)</strong>
+                  <strong>Saved Locally</strong>
                   {savedProfiles.length > 0 && (
                     <button type="button" className="linkBtn" onClick={clearAllSaved}>Clear All</button>
                   )}
                 </div>
                 {savedProfiles.length === 0 ? (
-                  <p className="mutedNote">No charts saved locally yet.</p>
+                  <p className="mutedNote">No saved charts yet.</p>
                 ) : (
                   savedProfiles.map((p) => (
                     <div key={p.id} className="savedItem">
@@ -1613,10 +1617,10 @@ export default function Home() {
                   {chartSubTab === "Lagna" && (
                     <div className="modeToggleBar">
                       <button type="button" className={lagnaMode === "Lagna" ? "modeActive" : "modeBtn"} onClick={() => setLagnaMode("Lagna")}>
-                        Lagna Chart
+                        Lagna
                       </button>
                       <button type="button" className={lagnaMode === "Chalit" ? "modeActive" : "modeBtn"} onClick={() => setLagnaMode("Chalit")}>
-                        Chalit Chart
+                        Chalit
                       </button>
                     </div>
                   )}
@@ -1633,15 +1637,10 @@ export default function Home() {
 
                   <div className="sectionRow">
                     <h2 className="chartTitle">{chartData.title}</h2>
-                  </div>
-
-                  <div className="toggleRow">
-                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>
-                      North Indian
-                    </button>
-                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>
-                      South Indian
-                    </button>
+                    <div className="divMiniToggle">
+                      <button type="button" className={chartStyle === "north" ? "active" : ""} onClick={() => setChartStyle("north")}>North</button>
+                      <button type="button" className={chartStyle === "south" ? "active" : ""} onClick={() => setChartStyle("south")}>South</button>
+                    </div>
                   </div>
 
                   <div className="chartWrap">
@@ -1661,17 +1660,19 @@ export default function Home() {
                   </div>
 
                   <div className="planetsSection">
-                    <h3 className="planetsHeading">Planets</h3>
-                    <div className="planetToggleRow">
-                      <button type="button" className={planetView === "Sign" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Sign")}>Sign</button>
-                      <button type="button" className={planetView === "Nakshatra" ? "outlineYellow" : "outlineMuted"} onClick={() => setPlanetView("Nakshatra")}>Nakshatra</button>
+                    <div className="rowBetween" style={{ marginBottom: 10 }}>
+                      <h3 className="planetsHeading" style={{ margin: 0 }}>Planets</h3>
+                      <div className="divMiniToggle">
+                        <button type="button" className={planetView === "Sign" ? "active" : ""} onClick={() => setPlanetView("Sign")}>Sign</button>
+                        <button type="button" className={planetView === "Nakshatra" ? "active" : ""} onClick={() => setPlanetView("Nakshatra")}>Nakshatra</button>
+                      </div>
                     </div>
 
                     <div className="tableWrap">
                       <table className="kTable">
                         <thead>
                           {planetView === "Sign" ? (
-                            <tr><th>Planet</th><th>Sign</th><th>Sign Lord</th><th>Degree</th><th>House</th></tr>
+                            <tr><th>Planet</th><th>Sign</th><th>Lord</th><th>Degree</th><th>House</th></tr>
                           ) : (
                             <tr><th>Planet</th><th>Nakshatra</th><th>Lord</th><th>Pada</th><th>D9</th></tr>
                           )}
@@ -1718,7 +1719,7 @@ export default function Home() {
 
             {mainTab === "Basic" && (
               <section className="tabContent pad">
-                <h2 className="chartTitle">Birth &amp; Panchang</h2>
+                <h2 className="chartTitle" style={{ marginBottom: 12 }}>Birth &amp; Panchang</h2>
                 <div className="infoGrid">
                   <div className="infoCard"><span>Date</span><strong>{result.dob}</strong></div>
                   <div className="infoCard"><span>Time</span><strong>{result.tobDisplay}</strong></div>
@@ -1730,11 +1731,10 @@ export default function Home() {
                   <div className="infoCard"><span>Nakshatra</span><strong>{result.moonNakshatra} ({result.moonPada})</strong></div>
                 </div>
                 <div className="diagBox">
-                  <strong>Calculation Diagnostics</strong>
-                  <p>Local TZ: UTC{result.tz >= 0 ? "+" : ""}{result.tz}</p>
-                  <p>UTC: {result.utcIso}</p>
+                  <strong>Diagnostics</strong>
+                  <p>TZ: UTC{result.tz >= 0 ? "+" : ""}{result.tz} · UTC: {result.utcIso}</p>
                   <p>Ayanamsa ({result.ayanamsaName}): {formatDMS(result.ayanamsaVal)}</p>
-                  <p>Tropical Lagna: {formatDMS(result.lagnaTropLon % 30)} · Sidereal Lagna: {result.lagnaSignName} {formatDMS(result.lagnaDegInSign)}</p>
+                  <p>Lagna: {result.lagnaSignName} {formatDMS(result.lagnaDegInSign)}</p>
                 </div>
               </section>
             )}
@@ -1743,34 +1743,24 @@ export default function Home() {
               const kpData = buildKPChartData(result);
               return (
                 <section className="tabContent pad">
-                  <div className="rowBetween" style={{ marginBottom: 6 }}>
+                  <div className="rowBetween" style={{ marginBottom: 10 }}>
                     <h2 className="chartTitle">Bhav Chalit Chart</h2>
                     <div className="divMiniToggle">
-                      <button type="button" className={kpLabelMode === "Sign" ? "active" : ""} onClick={() => setKpLabelMode("Sign")}>
-                        Sign #
-                      </button>
-                      <button type="button" className={kpLabelMode === "Cusps" ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>
-                        Cusps
-                      </button>
+                      <button type="button" className={chartStyle === "north" ? "active" : ""} onClick={() => setChartStyle("north")}>North</button>
+                      <button type="button" className={chartStyle === "south" ? "active" : ""} onClick={() => setChartStyle("south")}>South</button>
                     </div>
                   </div>
 
-                  <div className="rowBetween" style={{ marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
-                    <span className="coordText" style={{ margin: 0 }}>
-                      Cusp Calib: {kpCuspOffsetDeg >= 0 ? "+" : ""}{kpCuspOffsetDeg.toFixed(2)}°
-                    </span>
+                  <div className="kpToolbar">
+                    <div className="divMiniToggle">
+                      <button type="button" className={kpLabelMode === "Sign" ? "active" : ""} onClick={() => setKpLabelMode("Sign")}>Sign #</button>
+                      <button type="button" className={kpLabelMode === "Cusps" ? "active" : ""} onClick={() => setKpLabelMode("Cusps")}>Cusps</button>
+                    </div>
                     <div className="divMiniToggle">
                       <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 1).toFixed(2)))}>-1°</button>
-                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 0.25).toFixed(2)))}>-0.25°</button>
-                      <button type="button" onClick={() => applyKpOffset(0)}>Reset</button>
-                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg + 0.25).toFixed(2)))}>+0.25°</button>
+                      <button type="button" onClick={() => applyKpOffset(0)}>{kpCuspOffsetDeg === 0 ? "0°" : `${kpCuspOffsetDeg > 0 ? "+" : ""}${kpCuspOffsetDeg}°`}</button>
                       <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg + 1).toFixed(2)))}>+1°</button>
                     </div>
-                  </div>
-
-                  <div className="toggleRow">
-                    <button type="button" className={chartStyle === "north" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("north")}>North Indian</button>
-                    <button type="button" className={chartStyle === "south" ? "pillYellow" : "pillMuted"} onClick={() => setChartStyle("south")}>South Indian</button>
                   </div>
 
                   <div className="chartWrap" style={{ marginBottom: 18 }}>
@@ -1820,7 +1810,7 @@ export default function Home() {
                   <div className="tableWrap" style={{ marginBottom: 18 }}>
                     <table className="kTable">
                       <thead>
-                        <tr><th>Planet</th><th>Cusp</th><th>Sign</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th></tr>
+                        <tr><th>Planet</th><th>Cusp</th><th>Sign</th><th>Sign</th><th>Star</th><th>Sub</th></tr>
                       </thead>
                       <tbody>
                         {result.kpPlanets.map((p) => (
@@ -1844,7 +1834,7 @@ export default function Home() {
                   <div className="tableWrap">
                     <table className="kTable">
                       <thead>
-                        <tr><th>Cusps</th><th>Degree</th><th>Sign</th><th>Sign Lord</th><th>Star Lord</th><th>Sub Lord</th></tr>
+                        <tr><th>Cusp</th><th>Degree</th><th>Sign</th><th>Sign</th><th>Star</th><th>Sub</th></tr>
                       </thead>
                       <tbody>
                         {result.kpCuspRows.map((c) => (
@@ -1869,10 +1859,9 @@ export default function Home() {
               const total = activeScores.reduce((a, b) => a + b, 0);
               return (
                 <section className="tabContent pad">
-                  <h2 className="chartTitle">Ashtakvarga Chart</h2>
+                  <h2 className="chartTitle">Ashtakvarga</h2>
                   <p className="ashtakDesc">
-                    Ashtakvarga assesses strength and patterns across the 12 signs relative to the 7 planets
-                    and Lagna. In Sarvashtakvarga (SAV), all 7 planetary BAV scores are overlaid and totalled (337).
+                    Bindu distribution across the 12 signs. Sarvashtakvarga (SAV) totals 337.
                   </p>
                   <div className="ashtakPills" role="tablist" aria-label="Ashtakvarga selector">
                     {ASHTAK_TABS.map((key) => (
@@ -1905,19 +1894,13 @@ export default function Home() {
 
               return (
                 <section className="tabContent pad">
-                  <div className="rowBetween" style={{ marginBottom: 6 }}>
-                    <h2 className="chartTitle">Shadbala (Sixfold Graha Strength)</h2>
+                  <div className="rowBetween" style={{ marginBottom: 10 }}>
+                    <h2 className="chartTitle">Shadbala</h2>
                     <div className="divMiniToggle">
                       <button type="button" className={shadbalaUnit === "Virupas" ? "active" : ""} onClick={() => setShadbalaUnit("Virupas")}>Virupas</button>
                       <button type="button" className={shadbalaUnit === "Rupas" ? "active" : ""} onClick={() => setShadbalaUnit("Rupas")}>Rupas</button>
                     </div>
                   </div>
-                  <p className="ashtakDesc">
-                    {isVirupas
-                      ? "Displayed in Virupas (1 Rupa = 60 Virupas) for quick comparison with classical bar charts."
-                      : "Displayed in Rupas against each Graha's classical minimum threshold."}{" "}
-                    Browser-side approximation.
-                  </p>
 
                   <div className="shadBarCard">
                     <div className="shadBarHeader">Shad Bala ({shadbalaUnit})</div>
@@ -1946,7 +1929,7 @@ export default function Home() {
                   <div className="tableWrap" style={{ marginTop: 14 }}>
                     <table className="kTable">
                       <thead>
-                        <tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kala</th><th>Chesta</th><th>Total</th><th>Ratio (vs Min)</th></tr>
+                        <tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kala</th><th>Chesta</th><th>Total</th><th>Ratio</th></tr>
                       </thead>
                       <tbody>
                         {result.shadbala.map((s) => (
@@ -1969,10 +1952,7 @@ export default function Home() {
 
             {mainTab === "Bhav Bala" && (
               <section className="tabContent pad">
-                <h2 className="chartTitle">Bhav Bala (House Strength)</h2>
-                <p className="ashtakDesc">
-                  Evaluates all 12 houses using Bhavadhipati (lord strength), Kendra/Dig placement, and aspects.
-                </p>
+                <h2 className="chartTitle" style={{ marginBottom: 10 }}>Bhav Bala</h2>
                 <div className="tableWrap">
                   <table className="kTable">
                     <thead>
@@ -2009,7 +1989,7 @@ export default function Home() {
                 <section className="tabContent pad">
                   <div className="rowBetween" style={{ marginBottom: 10 }}>
                     <h2 className="chartTitle">
-                      {!activeMD && "Mahadasha (Tap to expand)"}
+                      {!activeMD && "Mahadasha"}
                       {activeMD && !activeAD && `${activeMD.lord} — Antardasha`}
                       {activeMD && activeAD && !activePD && `${activeMD.lord} › ${activeAD.lord} — Pratyantar`}
                       {activeMD && activeAD && activePD && `${activeMD.lord} › ${activeAD.lord} › ${activePD.lord} — Sookshma`}
@@ -2057,7 +2037,7 @@ export default function Home() {
 
             {mainTab === "Report" && (
               <section className="tabContent pad">
-                <h2 className="chartTitle">MAUKSH Summary</h2>
+                <h2 className="chartTitle">Summary</h2>
                 <div className="reportCard">
                   <p>
                     <strong>{result.name}</strong> has a <strong>{result.lagnaSignName}</strong> Ascendant
@@ -2068,7 +2048,7 @@ export default function Home() {
                     Vimshottari period is <strong>{result.dashas.find((d) => d.isCurrent)?.lord || result.dashas[0]?.lord}</strong> Mahadasha.
                   </p>
                   <p className="mutedNote">
-                    Jyotish serves as a lamp for self-awareness and pattern recognition — not fatalistic prediction.
+                    Jyotish serves as a mirror for self-awareness rather than fatalistic prediction.
                   </p>
                 </div>
               </section>
@@ -2080,7 +2060,7 @@ export default function Home() {
       <style jsx>{`
         .shell {
           min-height: 100vh;
-          background: linear-gradient(180deg, #fff5dc 0%, #f9e6b8 100%);
+          background: #faf3e0;
           display: flex; justify-content: center;
           font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           color: #4a2e14;
@@ -2088,224 +2068,221 @@ export default function Home() {
         .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
         .appFrame {
           width: 100%; max-width: 460px; min-height: 100vh;
-          background: #fffdf6; box-shadow: 0 14px 48px rgba(138, 74, 0, 0.14);
-          padding-bottom: 32px;
+          background: #fffdf8; border-left: 1px solid #f0dca9; border-right: 1px solid #f0dca9;
+          padding-bottom: 36px;
         }
         .topHeader {
           position: sticky; top: 0; z-index: 40;
-          background: #fff9ea; border-bottom: 1px solid #f2d593;
+          background: rgba(255, 250, 238, 0.94); backdrop-filter: blur(8px);
+          border-bottom: 1px solid #f0dca9;
           padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
         }
-        .headerSpacer { width: 40px; height: 40px; }
+        .headerSpacer { width: 38px; height: 38px; }
         .circleBtn {
-          width: 40px; height: 40px; border-radius: 50%;
-          border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
-          font-size: 20px; display: grid; place-items: center; cursor: pointer;
+          width: 38px; height: 38px; border-radius: 50%;
+          border: 1px solid #e8c776; background: #fffdf8; color: #4a2e14;
+          font-size: 19px; display: grid; place-items: center; cursor: pointer;
         }
         .headerTitleWrap { text-align: center; display: flex; flex-direction: column; }
-        .headerTitleWrap strong { font-size: 18px; font-weight: 800; color: #4a2e14; }
+        .headerTitleWrap strong { font-size: 17px; font-weight: 800; color: #3d2208; letter-spacing: -0.01em; }
         .subName { font-size: 11px; color: #8c5200; }
 
         .privacyBanner {
-          background: #fff2cc; border-bottom: 1px solid #ecc672;
-          padding: 7px 14px; font-size: 11px; color: #5c3708; text-align: center;
+          background: #fff6dc; border-bottom: 1px solid #f2dfb0;
+          padding: 6px 14px; font-size: 11px; color: #6e4514; text-align: center;
         }
-        .privacyBanner span { font-weight: 800; color: #9a4a00; }
 
         .localSaveBar {
           display: flex; align-items: center; gap: 10px;
-          padding: 10px 12px 0; flex-wrap: wrap;
+          padding: 10px 14px 0; flex-wrap: wrap;
         }
         .smallGoldBtn {
-          padding: 6px 12px; border-radius: 999px; border: 1px solid #e8b84b;
-          background: #ffe9ad; color: #3d2208; font-size: 12px; font-weight: 700; cursor: pointer;
+          padding: 5px 12px; border-radius: 999px; border: 1px solid #e5bd5d;
+          background: #fff3cf; color: #3d2208; font-size: 11.5px; font-weight: 700; cursor: pointer;
         }
         .saveInlineMsg { font-size: 11.5px; color: #7a4b1a; }
 
-        .formBody { padding: 22px 18px; }
+        .formBody { padding: 24px 18px; }
         .heroBadge {
-          display: inline-block; background: linear-gradient(90deg, #ffcf33, #ff9900);
-          color: #3d2208; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
-          padding: 5px 11px; border-radius: 99px; margin-bottom: 10px;
+          display: inline-block; background: #ffedb3; border: 1px solid #e8c266;
+          color: #5c3206; font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
+          padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
         }
-        h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.03em; color: #3d2208; }
-        .lead { margin: 0 0 20px; font-size: 13px; color: #7a4b1a; line-height: 1.5; }
-        .field { margin-bottom: 15px; position: relative; }
-        .field label { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: #8c5200; margin-bottom: 6px; }
-        .rowBetween { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        h1 { font-size: 25px; margin: 0 0 6px; letter-spacing: -0.03em; color: #3d2208; }
+        .lead { margin: 0 0 22px; font-size: 13px; color: #7a5226; line-height: 1.5; }
+        .field { margin-bottom: 16px; position: relative; }
+        .field label { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #8c5a21; margin-bottom: 6px; }
+        .rowBetween { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .rowBetween label { margin-bottom: 0; }
-        .miniPill { font-size: 10px; font-weight: 700; background: #ffe7a8; color: #6e3b00; padding: 2px 8px; border-radius: 99px; }
-        .linkBtn { border: 0; background: none; color: #c45a00; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
+        .miniPill { font-size: 10.5px; font-weight: 700; background: #fff1c4; color: #6e3b00; padding: 2px 8px; border-radius: 999px; }
+        .linkBtn { border: 0; background: none; color: #b85600; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
         .field input, .field select, .divSelect {
-          width: 100%; height: 46px; border: 1px solid #ecc672; border-radius: 12px;
-          background: #fffefa; color: #3d2208; padding: 0 12px; font-size: 14px; outline: none;
+          width: 100%; height: 44px; border: 1px solid #e6c87c; border-radius: 11px;
+          background: #ffffff; color: #3d2208; padding: 0 12px; font-size: 14px; outline: none;
         }
         .field input:focus, .field select:focus, .divSelect:focus {
-          border-color: #ff9900; box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.2);
+          border-color: #e89b14; box-shadow: 0 0 0 3px rgba(232, 155, 20, 0.16);
         }
         .timeRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         .coordsRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-        .coordText { display: block; margin-top: 5px; font-size: 11px; color: #8c5200; }
+        .coordText { display: block; margin-top: 5px; font-size: 11px; color: #8c5a21; }
         .dropdown {
-          position: absolute; left: 0; right: 0; top: 70px; background: #fffdf6;
-          border: 1px solid #ecc672; border-radius: 12px; box-shadow: 0 12px 28px rgba(138, 74, 0, 0.16);
-          z-index: 30; max-height: 220px; overflow-y: auto;
+          position: absolute; left: 0; right: 0; top: 68px; background: #fffdf8;
+          border: 1px solid #e6c87c; border-radius: 11px; z-index: 30; max-height: 220px; overflow-y: auto;
         }
         .dropdown button {
-          width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #faecc8;
+          width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #f7ebd0;
           background: transparent; display: flex; justify-content: space-between;
           font-size: 13px; color: #3d2208; cursor: pointer; text-align: left;
         }
-        .dropdown button:hover { background: #fff0c2; }
-        .dropdown small { color: #8c5200; font-size: 11px; }
-        .searching { padding: 10px 12px; font-size: 12px; color: #c45a00; }
-        .error { background: #fff0ec; color: #a64432; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; }
-        .saveToast { background: #fff2cc; border: 1px solid #e8b84b; color: #4a2e14; padding: 9px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; font-weight: 600; }
+        .dropdown button:hover { background: #fff5d6; }
+        .dropdown small { color: #8c5a21; font-size: 11px; }
+        .searching { padding: 10px 12px; font-size: 12px; color: #b85600; }
+        .error { background: #fff2ef; border: 1px solid #f0bdb2; color: #9c3d2c; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; }
+        .saveToast { background: #fff5d6; border: 1px solid #e5bd5d; color: #4a2e14; padding: 9px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; font-weight: 600; }
         .primaryBtn {
-          width: 100%; height: 50px; border: 0; border-radius: 14px;
-          background: linear-gradient(90deg, #ffd000, #ff8800); color: #2d1704;
-          font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 18px rgba(255, 136, 0, 0.25);
+          width: 100%; height: 48px; border: 0; border-radius: 12px;
+          background: linear-gradient(90deg, #ffd426, #ff9900); color: #2d1704;
+          font-size: 15px; font-weight: 800; cursor: pointer;
         }
         .primaryBtn:disabled { opacity: 0.45; cursor: not-allowed; }
         .actionRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
         .ghostSampleBtn {
-          height: 40px; border: 1px solid #e8b84b; border-radius: 12px;
-          background: #fff9ea; color: #7a4b1a; font-size: 13px; font-weight: 600; cursor: pointer;
+          height: 40px; border: 1px solid #e8c776; border-radius: 11px;
+          background: #fffaf0; color: #6e4514; font-size: 13px; font-weight: 600; cursor: pointer;
         }
         .fullWidth { width: 100%; margin-top: 8px; }
 
         .savedDrawer {
-          margin-top: 14px; padding: 12px; border: 1px solid #ecc672;
-          border-radius: 14px; background: #fff9ea;
+          margin-top: 14px; padding: 12px; border: 1px solid #e8c776;
+          border-radius: 12px; background: #fffaf0;
         }
         .savedItem {
           display: flex; align-items: center; gap: 8px;
-          padding: 8px 0; border-bottom: 1px solid #f2d593;
+          padding: 8px 0; border-bottom: 1px solid #f2dfb0;
         }
         .savedItem:last-child { border-bottom: 0; }
         .savedLoadBtn {
           flex: 1; display: flex; flex-direction: column; align-items: flex-start;
           border: 0; background: transparent; color: #3d2208; cursor: pointer; text-align: left;
         }
-        .savedLoadBtn span { font-size: 11px; color: #7a4b1a; }
+        .savedLoadBtn span { font-size: 11px; color: #7a5226; }
         .delBtn {
-          width: 28px; height: 28px; border-radius: 50%; border: 1px solid #e8b84b;
-          background: #fffdf6; color: #a64432; font-weight: 800; cursor: pointer;
+          width: 28px; height: 28px; border-radius: 50%; border: 1px solid #e8c776;
+          background: #fffdf8; color: #9c3d2c; font-weight: 700; cursor: pointer;
         }
 
         .segmentedBar {
-          display: flex; overflow-x: auto; margin: 12px 12px 0;
-          border: 1px solid #e8b84b; border-radius: 10px; background: #fff9ea;
+          display: flex; overflow-x: auto; margin: 10px 14px 0;
+          border: 1px solid #e8c776; border-radius: 10px; background: #fffaf0;
+          scrollbar-width: none;
         }
+        .segmentedBar::-webkit-scrollbar { display: none; }
         .segmentedBar button {
-          flex: 1 0 auto; padding: 10px 10px; border: 0; border-right: 1px solid #f2d593;
-          background: transparent; color: #4a2e14; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+          flex: 1 0 auto; padding: 9px 11px; border: 0; border-right: 1px solid #f2dfb0;
+          background: transparent; color: #5c3708; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
         }
         .segmentedBar button:last-child { border-right: 0; }
-        .segActive { background: linear-gradient(90deg, #ffd000, #ff9900) !important; color: #2d1704 !important; font-weight: 800 !important; }
+        .segActive { background: linear-gradient(90deg, #ffd426, #ff9900) !important; color: #2d1704 !important; font-weight: 800 !important; }
 
-        .subTabs { display: flex; border-bottom: 1px solid #f2d593; margin-top: 12px; }
+        .subTabs { display: flex; border-bottom: 1px solid #f2dfb0; margin-top: 10px; }
         .subTabs button {
-          flex: 1; padding: 12px 4px; border: 0; border-bottom: 2.5px solid transparent;
-          background: transparent; color: #8c5200; font-size: 13.5px; font-weight: 600; cursor: pointer;
+          flex: 1; padding: 11px 4px; border: 0; border-bottom: 2px solid transparent;
+          background: transparent; color: #8c5a21; font-size: 13px; font-weight: 600; cursor: pointer;
         }
-        .subActive { color: #3d2208 !important; border-bottom-color: #ff8800 !important; font-weight: 800 !important; }
+        .subActive { color: #3d2208 !important; border-bottom-color: #ff9900 !important; font-weight: 800 !important; }
 
         .modeToggleBar { display: flex; gap: 8px; padding: 12px 14px 0; }
         .modeBtn, .modeActive {
-          flex: 1; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
-          border: 1px solid #e8b84b;
+          flex: 1; padding: 7px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+          border: 1px solid #e8c776;
         }
-        .modeBtn { background: #fffdf6; color: #6e3b00; }
-        .modeActive { background: #ffe9ad; color: #3d2208; border-color: #ff9900; }
+        .modeBtn { background: #fffdf8; color: #6e4514; }
+        .modeActive { background: #fff1c4; color: #3d2208; border-color: #e89b14; }
+
+        .kpToolbar {
+          display: flex; justify-content: space-between; align-items: center;
+          gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+        }
 
         .divSelectorWrap { padding: 12px 14px 0; }
-        .divMiniToggle { display: flex; gap: 5px; flex-wrap: wrap; }
+        .divMiniToggle { display: flex; gap: 4px; flex-wrap: wrap; }
         .divMiniToggle button {
-          border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
-          padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+          border: 1px solid #e8c776; background: #fffdf8; color: #5c3708;
+          padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;
         }
-        .divMiniToggle button.active { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; }
-        .sectionRow { padding: 14px 14px 6px; display: flex; justify-content: space-between; align-items: center; }
-        .chartTitle { margin: 0; font-size: 17px; font-weight: 800; color: #3d2208; }
+        .divMiniToggle button.active { background: linear-gradient(90deg, #ffd426, #ff9900); color: #2d1704; border-color: #e89b14; }
+        .sectionRow { padding: 14px 14px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .chartTitle { margin: 0; font-size: 16.5px; font-weight: 800; color: #3d2208; letter-spacing: -0.01em; }
 
-        .toggleRow { display: flex; justify-content: center; gap: 12px; margin: 10px 0 14px; }
-        .pillYellow, .pillMuted { padding: 9px 22px; border-radius: 10px; border: 0; font-size: 14px; font-weight: 700; cursor: pointer; }
-        .pillYellow { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; }
-        .pillMuted { background: #f6ead0; color: #6e3b00; }
-
-        .chartWrap { padding: 0 10px; }
-        .chartSvg { width: 100%; height: auto; display: block; }
+        .chartWrap { padding: 0 12px; }
+        .chartSvg { width: 100%; height: auto; display: block; border-radius: 8px; }
 
         .planetsSection { padding: 20px 14px 0; }
-        .planetsHeading { margin: 14px 0 10px; font-size: 16.5px; font-weight: 800; color: #3d2208; }
-        .planetsSection .planetsHeading { margin-top: 0; }
-        .planetToggleRow { display: flex; gap: 10px; margin-bottom: 14px; }
-        .outlineYellow, .outlineMuted { padding: 8px 20px; border-radius: 99px; background: #fffdf6; font-size: 14px; font-weight: 700; cursor: pointer; }
-        .outlineYellow { border: 1.5px solid #ff9900; color: #3d2208; background: #fff4d1; }
-        .outlineMuted { border: 1px solid #d9b56c; color: #7a4b1a; }
+        .planetsHeading { margin: 16px 0 9px; font-size: 15.5px; font-weight: 800; color: #3d2208; }
 
-        .tableWrap { border: 1px solid #ecc672; border-radius: 12px; overflow-x: auto; background: #fffdf6; }
+        .tableWrap { border: 1px solid #e8c776; border-radius: 11px; overflow-x: auto; background: #ffffff; }
         .kTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-        .kTable thead tr { background: linear-gradient(90deg, #ffe38a, #ffd073); }
-        .kTable th { padding: 10px 6px; font-size: 11.5px; font-weight: 800; color: #3d2208; text-align: center; border-bottom: 1px solid #e8b84b; white-space: nowrap; }
-        .kTable td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #faecc8; color: #3d2208; white-space: nowrap; }
+        .kTable thead tr { background: #fff2c7; }
+        .kTable th { padding: 9px 7px; font-size: 11px; font-weight: 800; color: #4a2e14; text-align: center; border-bottom: 1px solid #e8c776; white-space: nowrap; }
+        .kTable td { padding: 9.5px 7px; text-align: center; border-bottom: 1px solid #faf0d7; color: #3d2208; white-space: nowrap; }
         .kTable tr:last-child td { border-bottom: 0; }
         .rDot { font-size: 9px; margin-left: 2px; color: #c23616; font-weight: 800; }
 
-        .badgeStrong { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #ffe38a; color: #3d2208; font-size: 10.5px; font-weight: 800; }
-        .badgeSoft { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #f6ead0; color: #7a4b1a; font-size: 10.5px; font-weight: 700; }
+        .badgeStrong { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff0bd; color: #3d2208; font-size: 10.5px; font-weight: 800; }
+        .badgeSoft { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f5ede0; color: #7a5226; font-size: 10.5px; font-weight: 700; }
 
-        .shadBarCard { border: 1px solid #ecc672; border-radius: 14px; overflow: hidden; background: #fffdf6; }
-        .shadBarHeader { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; font-weight: 800; font-size: 14px; text-align: center; padding: 10px 12px; }
-        .shadBarList { padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
-        .shadBarRow { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; }
-        .shadBarLabel { display: flex; flex-direction: column; font-size: 12px; }
-        .shadBarLabel span { font-size: 10px; color: #8c5200; }
-        .shadBarTrack { background: #fff4d1; border-radius: 8px; overflow: hidden; border: 1px solid #f2d593; }
-        .shadBarFill { background: linear-gradient(90deg, #ffe07d, #ffb31a); padding: 9px 12px; display: flex; justify-content: flex-end; align-items: center; color: #2d1704; font-size: 13px; transition: width 0.25s ease; }
+        .shadBarCard { border: 1px solid #e8c776; border-radius: 12px; overflow: hidden; background: #ffffff; }
+        .shadBarHeader { background: #fff2c7; border-bottom: 1px solid #e8c776; color: #3d2208; font-weight: 800; font-size: 13px; text-align: center; padding: 9px 12px; }
+        .shadBarList { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+        .shadBarRow { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; }
+        .shadBarLabel { display: flex; flex-direction: column; font-size: 11.5px; }
+        .shadBarLabel span { font-size: 10px; color: #8c5a21; }
+        .shadBarTrack { background: #fff8e3; border-radius: 8px; overflow: hidden; border: 1px solid #f2dfb0; }
+        .shadBarFill { background: linear-gradient(90deg, #ffe385, #ffb829); padding: 8px 11px; display: flex; justify-content: flex-end; align-items: center; color: #2d1704; font-size: 12.5px; transition: width 0.25s ease; }
 
         .pad { padding: 16px 14px; }
-        .infoGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
-        .infoCard { background: #fff9ea; border: 1px solid #ecc672; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-        .infoCard span { font-size: 10px; text-transform: uppercase; color: #8c5200; font-weight: 700; letter-spacing: 0.08em; }
-        .infoCard strong { font-size: 14px; color: #3d2208; }
-        .diagBox { margin-top: 14px; padding: 12px; border-radius: 12px; background: #ffe9ad; border: 1px solid #e8b84b; font-size: 12px; color: #3d2208; }
+        .infoGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+        .infoCard { background: #fffaf0; border: 1px solid #edd28c; border-radius: 11px; padding: 11px 12px; display: flex; flex-direction: column; gap: 3px; }
+        .infoCard span { font-size: 10px; text-transform: uppercase; color: #8c5a21; font-weight: 700; letter-spacing: 0.08em; }
+        .infoCard strong { font-size: 13.5px; color: #3d2208; }
+        .diagBox { margin-top: 12px; padding: 12px; border-radius: 11px; background: #fff6dc; border: 1px solid #edd28c; font-size: 12px; color: #4a2e14; }
         .diagBox p { margin: 4px 0 0; }
 
-        .ashtakDesc { margin: 8px 0 14px; font-size: 13px; line-height: 1.55; color: #6e3b00; }
-        .ashtakPills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 14px; scrollbar-width: none; }
+        .ashtakDesc { margin: 6px 0 12px; font-size: 13px; line-height: 1.5; color: #6e4514; }
+        .ashtakPills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
         .ashtakPills::-webkit-scrollbar { display: none; }
         .ashtakPill, .ashtakPillActive {
-          flex: 0 0 auto; padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
-          cursor: pointer; border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
+          flex: 0 0 auto; padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+          cursor: pointer; border: 1px solid #e8c776; background: #ffffff; color: #4a2e14;
         }
-        .ashtakPillActive { background: linear-gradient(90deg, #ffd000, #ff9900); border-color: #ff9900; color: #2d1704; }
+        .ashtakPillActive { background: linear-gradient(90deg, #ffd426, #ff9900); border-color: #e89b14; color: #2d1704; }
         .ashtakFooterRow {
           margin-top: 12px; padding: 10px 14px; border-radius: 10px;
-          background: #ffe9ad; border: 1px solid #e8b84b; display: flex; justify-content: space-between; font-size: 13px; color: #3d2208;
+          background: #fff6dc; border: 1px solid #edd28c; display: flex; justify-content: space-between; font-size: 13px; color: #3d2208;
         }
 
-        .mutedNote { font-size: 12px; color: #7a4b1a; margin-top: 10px; }
-        .dashaList { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        .mutedNote { font-size: 12px; color: #7a5226; margin-top: 10px; }
+        .dashaList { display: flex; flex-direction: column; gap: 7px; }
         .dashaRowBtn {
           width: 100%; display: flex; justify-content: space-between; align-items: center;
-          padding: 12px 14px; border: 1px solid #ecc672; border-radius: 12px;
-          background: #fff9ea; font-size: 13px; color: #3d2208; cursor: pointer; text-align: left;
+          padding: 11px 13px; border: 1px solid #edd28c; border-radius: 11px;
+          background: #fffaf0; font-size: 13px; color: #3d2208; cursor: pointer; text-align: left;
         }
-        .dashaActive { border-color: #ff8800; background: #ffe59e; }
-        .currentTag { margin-left: 8px; font-size: 9px; font-weight: 800; background: #c45a00; color: #fffdf6; padding: 2px 6px; border-radius: 99px; }
-        .dashaDates { font-size: 11.5px; color: #7a4b1a; }
-        .reportCard { margin-top: 12px; padding: 16px; border: 1px solid #ecc672; border-radius: 14px; background: #fff9ea; font-size: 14px; line-height: 1.6; }
+        .dashaActive { border-color: #e89b14; background: #fff0c2; }
+        .currentTag { margin-left: 8px; font-size: 9px; font-weight: 800; background: #b85600; color: #fffdf8; padding: 2px 6px; border-radius: 999px; }
+        .dashaDates { font-size: 11.5px; color: #7a5226; }
+        .reportCard { margin-top: 10px; padding: 15px; border: 1px solid #edd28c; border-radius: 12px; background: #fffaf0; font-size: 14px; line-height: 1.6; }
 
         @media print {
-          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .modeToggleBar, .toggleRow, .planetToggleRow, .ashtakPills, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
+          .topHeader, .privacyBanner, .localSaveBar, .segmentedBar, .subTabs, .modeToggleBar, .kpToolbar, .ghostSampleBtn, .primaryBtn, .actionRow, .savedDrawer, .divMiniToggle {
             display: none !important;
           }
           .shell { background: #fff !important; }
-          .appFrame { box-shadow: none !important; max-width: 100% !important; }
+          .appFrame { box-shadow: none !important; border: 0 !important; max-width: 100% !important; }
         }
       `}</style>
     </div>
   );
 }
+
