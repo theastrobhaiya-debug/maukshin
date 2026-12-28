@@ -184,15 +184,8 @@ type KundaliResult = {
 const LOCAL_STORAGE_KEY = "mauksh_kundali_saved_v1";
 
 const LORD_ABBR: Record<string, string> = {
-  Sun: "Su",
-  Moon: "Mo",
-  Mars: "Ma",
-  Mercury: "Me",
-  Jupiter: "Ju",
-  Venus: "Ve",
-  Saturn: "Sa",
-  Rahu: "Ra",
-  Ketu: "Ke",
+  Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju",
+  Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke",
 };
 
 const VARA_LORDS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
@@ -292,15 +285,8 @@ const DIG_BALA_BEST_HOUSE: Record<string, number> = {
 };
 
 const PLANET_COLORS: Record<string, string> = {
-  Sun: "#D46A00",
-  Moon: "#3D4F63",
-  Mars: "#C23616",
-  Mercury: "#1E7A50",
-  Jupiter: "#B37700",
-  Venus: "#8A4F7D",
-  Saturn: "#2B5B7A",
-  Rahu: "#4A2E14",
-  Ketu: "#8C4A12",
+  Sun: "#D46A00", Moon: "#3D4F63", Mars: "#C23616", Mercury: "#1E7A50",
+  Jupiter: "#B37700", Venus: "#8A4F7D", Saturn: "#2B5B7A", Rahu: "#4A2E14", Ketu: "#8C4A12",
 };
 
 const BAV_RULES: Record<Exclude<AshtakKey, "Sav">, Record<string, number[]>> = {
@@ -403,6 +389,13 @@ function norm360(deg: number): number {
   return x;
 }
 
+function normalizeTzOffset(tz: number, placeName?: string): number {
+  if (!Number.isFinite(tz) || tz < -14 || tz > 14.5) {
+    return placeName?.toLowerCase().includes("india") ? 5.5 : 0;
+  }
+  return tz;
+}
+
 function shortestAngleDiff(b: number, a: number): number {
   let d = (b - a) % 360;
   if (d > 180) d -= 360;
@@ -414,7 +407,8 @@ function computeJD(
   year: number, month: number, day: number,
   hour24: number, min: number, sec: number, tzOffsetHours: number
 ): number {
-  const utcHours = hour24 + min / 60 + sec / 3600 - tzOffsetHours;
+  const safeTz = normalizeTzOffset(tzOffsetHours);
+  const utcHours = hour24 + min / 60 + sec / 3600 - safeTz;
   let y = year;
   let m = month;
   if (m <= 2) { y -= 1; m += 12; }
@@ -534,6 +528,21 @@ function computeKPCuspsSidereal(jd: number, latDeg: number, lngDeg: number, ayan
   ];
 }
 
+function getKPSubLord(lon: number): string {
+  const nakSpan = 360 / 27;
+  const normLon = norm360(lon);
+  const nakIdx = Math.floor(normLon / nakSpan);
+  const fracInNak = (normLon % nakSpan) / nakSpan;
+  const startIdx = nakIdx % 9;
+  let acc = 0;
+  for (let i = 0; i < 9; i++) {
+    const idx = (startIdx + i) % 9;
+    acc += DASHA_YEARS[idx] / 120;
+    if (fracInNak < acc - 1e-12 || i === 8) return DASHA_LORDS[idx];
+  }
+  return DASHA_LORDS[startIdx];
+}
+
 function buildCuspRows(cusps: number[]): CuspRow[] {
   return cusps.map((deg, i) => {
     const sIdx = Math.floor(deg / 30);
@@ -541,10 +550,8 @@ function buildCuspRows(cusps: number[]): CuspRow[] {
     const starLord = DASHA_LORDS[nakIdx % 9];
     const subLord = getKPSubLord(deg);
     return {
-      cusp: i + 1,
-      degree: Number(deg.toFixed(2)),
-      signIdx: sIdx,
-      signName: SIGNS[sIdx],
+      cusp: i + 1, degree: Number(deg.toFixed(2)),
+      signIdx: sIdx, signName: SIGNS[sIdx],
       signLordAbbr: LORD_ABBR[SIGN_LORDS[sIdx]],
       starLordAbbr: LORD_ABBR[starLord],
       subLordAbbr: LORD_ABBR[subLord],
@@ -573,12 +580,8 @@ function solveKepler(Mrad: number, e: number): number {
 }
 
 type OrbitalElement = {
-  a: number;
-  e: number; eDot: number;
-  i: number; iDot: number;
-  L: number; LDot: number;
-  wBar: number; wBarDot: number;
-  O: number; ODot: number;
+  a: number; e: number; eDot: number; i: number; iDot: number;
+  L: number; LDot: number; wBar: number; wBarDot: number; O: number; ODot: number;
 };
 
 const J2000_ELEMENTS: Record<string, OrbitalElement> = {
@@ -709,21 +712,6 @@ function getVargaSignIndex(lon: number, div: DivKey): number {
   }
 }
 
-function getKPSubLord(lon: number): string {
-  const nakSpan = 360 / 27;
-  const normLon = norm360(lon);
-  const nakIdx = Math.floor(normLon / nakSpan);
-  const fracInNak = (normLon % nakSpan) / nakSpan;
-  const startIdx = nakIdx % 9;
-  let acc = 0;
-  for (let i = 0; i < 9; i++) {
-    const idx = (startIdx + i) % 9;
-    acc += DASHA_YEARS[idx] / 120;
-    if (fracInNak < acc - 1e-12 || i === 8) return DASHA_LORDS[idx];
-  }
-  return DASHA_LORDS[startIdx];
-}
-
 function getDignity(name: string, signIdx: number): string {
   if (EXALTATION[name] === signIdx) return "Exalted";
   if (DEBILITATION[name] === signIdx) return "Debilitated";
@@ -749,15 +737,9 @@ function computePlanetsForJD(
   const tropNext = getTropicalLongitudes(jd + dt);
 
   const order = [
-    { name: "Sun", abbr: "Su" },
-    { name: "Moon", abbr: "Mo" },
-    { name: "Mars", abbr: "Ma" },
-    { name: "Mercury", abbr: "Me" },
-    { name: "Jupiter", abbr: "Ju" },
-    { name: "Venus", abbr: "Ve" },
-    { name: "Saturn", abbr: "Sa" },
-    { name: "Rahu", abbr: "Ra" },
-    { name: "Ketu", abbr: "Ke" },
+    { name: "Sun", abbr: "Su" }, { name: "Moon", abbr: "Mo" }, { name: "Mars", abbr: "Ma" },
+    { name: "Mercury", abbr: "Me" }, { name: "Jupiter", abbr: "Ju" }, { name: "Venus", abbr: "Ve" },
+    { name: "Saturn", abbr: "Sa" }, { name: "Rahu", abbr: "Ra" }, { name: "Ketu", abbr: "Ke" },
   ];
 
   return order.map(({ name, abbr }) => {
@@ -788,10 +770,7 @@ function computePlanetsForJD(
       pada, d9SignIdx, d9SignName: SIGNS[d9SignIdx], speed, isRetro,
       dignity: getDignity(name, signIdx),
       house: ((signIdx - lagnaSignIdx + 12) % 12) + 1,
-      chalitHouse: kpCusp,
-      kpCusp,
-      subLord,
-      subLordAbbr: LORD_ABBR[subLord],
+      chalitHouse: kpCusp, kpCusp, subLord, subLordAbbr: LORD_ABBR[subLord],
     };
   });
 }
@@ -945,13 +924,9 @@ function computeBhavBala(planets: PlanetRow[], lagnaSignIdx: number, shadbala: S
 type ChartToken = { label: string; color: string; retro?: boolean };
 
 function NorthIndianChart({
-  lagnaSignIdx,
-  buckets,
-  houseLabels,
+  lagnaSignIdx, buckets, houseLabels,
 }: {
-  lagnaSignIdx: number;
-  buckets: ChartToken[][];
-  houseLabels?: string[];
+  lagnaSignIdx: number; buckets: ChartToken[][]; houseLabels?: string[];
 }) {
   const houses = [
     { x: 150, y: 82, sx: 150, sy: 126 }, { x: 75, y: 34, sx: 84, sy: 56 },
@@ -1143,12 +1118,13 @@ export default function Home() {
       setError("Enter name and date of birth before saving locally.");
       return;
     }
+    const safeTz = normalizeTzOffset(selectedTz, placeQuery);
     const entry: SavedBirthProfile = {
       id: `${Date.now()}`,
       savedAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
       name: name.trim(),
       dob, tobHour, tobMin, tobSec, tobAmPm,
-      placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz,
+      placeQuery, lat: selectedLat, lng: selectedLng, tz: safeTz,
       ayanamsa, kpCuspOffsetDeg,
     };
     const next = [entry, ...savedProfiles.filter((p) => !(p.name === entry.name && p.dob === entry.dob))].slice(0, 20);
@@ -1160,7 +1136,8 @@ export default function Home() {
   function loadSavedProfile(p: SavedBirthProfile) {
     setName(p.name); setDob(p.dob);
     setTobHour(p.tobHour); setTobMin(p.tobMin); setTobSec(p.tobSec); setTobAmPm(p.tobAmPm);
-    setPlaceQuery(p.placeQuery); setSelectedLat(p.lat); setSelectedLng(p.lng); setSelectedTz(p.tz);
+    setPlaceQuery(p.placeQuery); setSelectedLat(p.lat); setSelectedLng(p.lng);
+    setSelectedTz(normalizeTzOffset(p.tz, p.placeQuery));
     setAyanamsa(p.ayanamsa);
     setKpCuspOffsetDeg(p.kpCuspOffsetDeg ?? 0);
     setShowSavedDrawer(false); setError("");
@@ -1226,7 +1203,8 @@ export default function Home() {
 
   function applyPlace(c: CityRecord) {
     setPlaceQuery(c.country ? `${c.name}, ${c.country}` : c.name);
-    setSelectedLat(c.lat); setSelectedLng(c.lng); setSelectedTz(c.tz);
+    setSelectedLat(c.lat); setSelectedLng(c.lng);
+    setSelectedTz(normalizeTzOffset(c.tz, c.country));
     setDropdownOpen(false);
   }
 
@@ -1242,14 +1220,7 @@ export default function Home() {
     const kpPlanets = computePlanetsForJD(jd, "KP", base.kpLagnaSignIdx, kpCusps);
     const transitPlanets = computePlanetsForJD(nowJD, base.ayanamsaName, base.lagnaSignIdx, kpCusps);
 
-    return {
-      ...base,
-      kpCusps,
-      kpCuspRows,
-      planets,
-      kpPlanets,
-      transitPlanets,
-    };
+    return { ...base, kpCusps, kpCuspRows, planets, kpPlanets, transitPlanets };
   }
 
   function generate() {
@@ -1262,8 +1233,9 @@ export default function Home() {
       const [yStr, mStr, dStr] = dob.split("-");
       const year = Number(yStr), month = Number(mStr), day = Number(dStr);
       const min = Number(tobMin), sec = Number(tobSec);
+      const safeTz = normalizeTzOffset(selectedTz, placeQuery);
 
-      const jd = computeJD(year, month, day, hour24, min, sec, selectedTz);
+      const jd = computeJD(year, month, day, hour24, min, sec, safeTz);
       const ayan = getAyanamsa(jd, ayanamsa);
       const lagnaTropLon = getAscendantTropical(jd, selectedLat, selectedLng);
       const lagnaLon = norm360(lagnaTropLon - ayan);
@@ -1287,7 +1259,7 @@ export default function Home() {
       const karana = getKaranaName(moon.lon, sun.lon);
 
       const birthLocal = new Date(year, month - 1, day, hour24, min, sec);
-      const birthUtc = new Date(birthLocal.getTime() - selectedTz * 3600 * 1000);
+      const birthUtc = new Date(birthLocal.getTime() - safeTz * 3600 * 1000);
       const dashas = computeMahadashas(moon.lon, birthLocal);
 
       const now = new Date();
@@ -1314,7 +1286,7 @@ export default function Home() {
         name: name.trim(), dob: `${dStr}/${mStr}/${yStr}`,
         tobDisplay: `${tobHour}:${tobMin}:${tobSec} ${tobAmPm}`,
         utcIso: birthUtc.toISOString().replace("T", " ").slice(0, 19) + " UTC",
-        placeName: placeQuery, lat: selectedLat, lng: selectedLng, tz: selectedTz,
+        placeName: placeQuery, lat: selectedLat, lng: selectedLng, tz: safeTz,
         ayanamsaName: ayanamsa, ayanamsaVal: ayan,
         lagnaTropLon, lagnaLon, lagnaSignIdx, lagnaSignName: SIGNS[lagnaSignIdx],
         lagnaSignLord: SIGN_LORDS[lagnaSignIdx], lagnaDegInSign: lagnaLon % 30,
@@ -1340,13 +1312,8 @@ export default function Home() {
     setKpCuspOffsetDeg(nextOffset);
     if (!result) return;
     const jd = computeJD(
-      result.birthLocal.getFullYear(),
-      result.birthLocal.getMonth() + 1,
-      result.birthLocal.getDate(),
-      result.birthLocal.getHours(),
-      result.birthLocal.getMinutes(),
-      result.birthLocal.getSeconds(),
-      result.tz
+      result.birthLocal.getFullYear(), result.birthLocal.getMonth() + 1, result.birthLocal.getDate(),
+      result.birthLocal.getHours(), result.birthLocal.getMinutes(), result.birthLocal.getSeconds(), result.tz
     );
     const now = new Date();
     const nowJD = computeJD(
@@ -1755,6 +1722,7 @@ export default function Home() {
                 </div>
                 <div className="diagBox">
                   <strong>Calculation Diagnostics</strong>
+                  <p>Local TZ: UTC{result.tz >= 0 ? "+" : ""}{result.tz}</p>
                   <p>UTC: {result.utcIso}</p>
                   <p>Ayanamsa ({result.ayanamsaName}): {formatDMS(result.ayanamsaVal)}</p>
                   <p>Tropical Lagna: {formatDMS(result.lagnaTropLon % 30)} · Sidereal Lagna: {result.lagnaSignName} {formatDMS(result.lagnaDegInSign)}</p>
@@ -1783,9 +1751,11 @@ export default function Home() {
                       Cusp Calib: {kpCuspOffsetDeg >= 0 ? "+" : ""}{kpCuspOffsetDeg.toFixed(2)}°
                     </span>
                     <div className="divMiniToggle">
+                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 1).toFixed(2)))}>-1°</button>
                       <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg - 0.25).toFixed(2)))}>-0.25°</button>
                       <button type="button" onClick={() => applyKpOffset(0)}>Reset</button>
                       <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg + 0.25).toFixed(2)))}>+0.25°</button>
+                      <button type="button" onClick={() => applyKpOffset(Number((kpCuspOffsetDeg + 1).toFixed(2)))}>+1°</button>
                     </div>
                   </div>
 
@@ -2241,10 +2211,10 @@ export default function Home() {
         .modeActive { background: #ffe9ad; color: #3d2208; border-color: #ff9900; }
 
         .divSelectorWrap { padding: 12px 14px 0; }
-        .divMiniToggle { display: flex; gap: 6px; }
+        .divMiniToggle { display: flex; gap: 5px; flex-wrap: wrap; }
         .divMiniToggle button {
           border: 1px solid #e8b84b; background: #fffdf6; color: #4a2e14;
-          padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+          padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
         }
         .divMiniToggle button.active { background: linear-gradient(90deg, #ffd000, #ff9900); color: #2d1704; }
         .sectionRow { padding: 14px 14px 6px; display: flex; justify-content: space-between; align-items: center; }
