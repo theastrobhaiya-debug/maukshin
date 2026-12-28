@@ -1990,6 +1990,7 @@ export default function Home() {
           .appFrame { box-shadow: none !important; max-width: 100% !important; }
         }
       `}</style>
+
     </div>
   );
 }
