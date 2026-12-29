@@ -122,25 +122,6 @@ export default function HoroscopePage() {
           </select>
         </div>
 
-        <div className="mk-h-chips" role="tablist" aria-label="Zodiac signs">
-          {zodiacSigns.map((sign) => {
-            const active = sign.key === selected;
-            return (
-              <button
-                key={sign.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSelected(sign.key)}
-                className={`mk-h-chip ${active ? "is-active" : ""}`}
-              >
-                <span>{sign.symbol}</span>
-                <span>{sign.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
         <section className="mk-h-card">
           {loading && <p className="mk-h-msg">Reading today’s horoscope…</p>}
 
@@ -233,7 +214,7 @@ export default function HoroscopePage() {
           display: flex;
           align-items: center;
           gap: 12px;
-          margin-bottom: 12px;
+          margin-bottom: 20px;
         }
 
         .mk-h-label {
@@ -254,40 +235,6 @@ export default function HoroscopePage() {
           color: #261d12;
           font-size: 15px;
           font-weight: 500;
-        }
-
-        .mk-h-chips {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 20px;
-        }
-
-        .mk-h-chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 7px 12px;
-          border-radius: 999px;
-          border: 1px solid #e6d5ad;
-          background: #ffffff;
-          color: #4b3b24;
-          font-size: 12.5px;
-          font-weight: 500;
-          cursor: pointer;
-          transition: background 0.15s ease, border-color 0.15s ease;
-        }
-
-        .mk-h-chip:hover {
-          border-color: #c89b3c;
-          background: #fdf6e4;
-        }
-
-        .mk-h-chip.is-active {
-          background: #b87d14;
-          border-color: #b87d14;
-          color: #ffffff;
-          font-weight: 600;
         }
 
         .mk-h-card {
