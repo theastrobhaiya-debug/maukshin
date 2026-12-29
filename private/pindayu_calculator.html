@@ -9,184 +9,257 @@
     :root {
       --bg: #fcf9f2;
       --surface: #ffffff;
+      --surface-soft: #f8f2e4;
       --border: #e6d5ad;
+      --border-strong: #d4bc84;
       --text: #2c221e;
-      --muted: #6b5a52;
+      --muted: #6e5d54;
       --accent: #b87d14;
-      --accent-hover: #9c6910;
-      --gold-soft: #f7ecd2;
-      --danger: #a33b2e;
-      --ok: #2e6b4f;
+      --accent-hover: #9a660f;
+      --gold: #f59e0b;
+      --gold-soft: #fdf4dc;
+      --danger: #9f3328;
+      --danger-bg: #fceceb;
+      --danger-border: #efc5c1;
+      --ok: #266045;
+      --ok-bg: #e7f4ed;
+      --ok-border: #b8dcc8;
+      --radius: 16px;
+      --shadow: 0 10px 30px -18px rgba(44, 34, 30, 0.16);
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 40%),
+        radial-gradient(circle at top left, rgba(184, 125, 20, 0.06), transparent 36%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
+      min-height: 100vh;
     }
+
     .wrap {
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 28px 18px 60px;
+      padding: 36px 20px 64px;
     }
+
     header {
       text-align: center;
-      margin-bottom: 24px;
+      margin-bottom: 28px;
     }
-    .eyebrow {
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 11px;
-      letter-spacing: 0.2em;
+      font-weight: 700;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--accent);
-      font-weight: 700;
-      margin-bottom: 6px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
     }
     h1 {
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 28px;
-      margin: 0 0 6px;
+      font-size: 32px;
       font-weight: 600;
+      margin: 0 0 8px;
+      letter-spacing: -0.01em;
     }
     header p {
       margin: 0;
       color: var(--muted);
       font-size: 14px;
     }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: var(--radius);
+      padding: 24px;
       margin-bottom: 18px;
+      box-shadow: var(--shadow);
     }
-    .grid {
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr 1fr 1.6fr;
+      gap: 14px;
     }
+    @media (max-width: 760px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .span-2-sm { grid-column: span 2; }
+    }
+    @media (max-width: 480px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .span-2-sm { grid-column: span 1; }
+    }
+
     label {
       display: block;
       font-size: 12px;
       font-weight: 600;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
+
     input, select {
       width: 100%;
-      padding: 9px 11px;
+      height: 42px;
+      padding: 0 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
       font-size: 14px;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
     input:focus, select:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
+      outline: none;
+      background: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(184, 125, 20, 0.14);
     }
-    .btn-row {
+
+    .place-wrap {
+      position: relative;
+    }
+    .place-status {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .suggestions {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 16px 36px -12px rgba(44, 34, 30, 0.2);
+      z-index: 50;
+      max-height: 260px;
+      overflow-y: auto;
+      display: none;
+    }
+    .suggestions.open { display: block; }
+    .sug-item {
+      padding: 10px 13px;
+      cursor: pointer;
+      border-bottom: 1px solid #f4ebd4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .sug-item:last-child { border-bottom: none; }
+    .sug-item:hover { background: var(--gold-soft); }
+    .sug-main {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .sug-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .sug-tz {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .selected-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text);
+    }
+    .selected-chip strong { color: var(--accent); }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #f1e6cc;
+    }
+    .mode-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mode-group select {
+      height: 38px;
+      font-size: 13px;
+      width: auto;
+      min-width: 195px;
+    }
+    .btn-group {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 14px;
-      align-items: center;
     }
     button {
       cursor: pointer;
+      height: 38px;
+      padding: 0 15px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      padding: 9px 14px;
-      border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
-      transition: 0.15s ease;
+      transition: all 0.15s ease;
     }
+    button:hover { background: var(--surface-soft); border-color: var(--border-strong); }
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
     }
     button.primary:hover { background: var(--accent-hover); }
-    button:hover { background: var(--gold-soft); }
-    .hero {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 16px;
-      align-items: center;
+
+    details {
+      margin-top: 12px;
     }
-    @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } }
-    .score {
-      font-family: Georgia, serif;
-      font-size: 40px;
-      font-weight: 700;
-      color: var(--text);
-      line-height: 1.1;
-    }
-    .score small {
-      font-family: system-ui, sans-serif;
-      font-size: 15px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-    .bar-wrap {
-      margin-top: 10px;
-      background: var(--gold-soft);
-      border-radius: 999px;
-      height: 10px;
-      overflow: hidden;
-      position: relative;
-    }
-    .bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #d99a26, var(--accent));
-      width: 0%;
-      transition: width 0.3s ease;
-    }
-    .bar-labels {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-    .pill {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      background: var(--gold-soft);
-      color: var(--text);
-      border: 1px solid var(--border);
-      margin-right: 4px;
-      margin-top: 4px;
-    }
-    .pill.red { background: #fbeae8; border-color: #e6b8b3; color: var(--danger); }
-    .pill.green { background: #e8f4ee; border-color: #b7dcc8; color: var(--ok); }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      padding: 9px 8px;
-      border-bottom: 1px solid #f0e6cc;
-      text-align: left;
-      vertical-align: top;
-    }
-    th {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .scroll { overflow-x: auto; }
-    details { margin-top: 10px; }
     summary {
       cursor: pointer;
       font-size: 12px;
@@ -194,25 +267,169 @@
       color: var(--accent);
       user-select: none;
     }
-    .muted { color: var(--muted); font-size: 12px; }
-    .right { margin-left: auto; }
+    .coord-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (max-width: 560px) { .coord-grid { grid-template-columns: 1fr; } }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 720px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .bracket-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .score {
+      font-family: Georgia, serif;
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .score small {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+    .bar-track {
+      margin-top: 14px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid #efe2c4;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #e5a93c, var(--accent));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .bar-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid #efe4ca;
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+    .metric .k {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    .metric .v {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      margin: 2px 4px 2px 0;
+    }
+    .pill.red { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .pill.green { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #f2e8cf;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    tbody tr:hover { background: #fdfaf3; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .footnote {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 12px 0 0;
+      line-height: 1.5;
+    }
+    .error-msg {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .error-msg.show { display: block; }
+
     @media print {
       body { background: #fff; }
       .no-print { display: none !important; }
-      .card { border-color: #ddd; break-inside: avoid; }
+      .card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="eyebrow">Mauksh Private</div>
+      <div class="badge"><span class="dot"></span> Mauksh Private</div>
       <h1>Pindayu Calculator</h1>
-      <p>Classical Ayurdaya estimation with automatic sidereal longitudes, Harana reductions, and Lagna strength.</p>
+      <p>Live geocoding via Open-Meteo, automatic Lahiri sidereal longitudes, Harana reductions, and Lagna strength.</p>
     </header>
 
     <section class="card">
-      <div class="grid">
+      <div class="section-title">Birth Details</div>
+      <div class="form-grid">
         <div>
           <label for="dob">Date of Birth</label>
           <input type="date" id="dob" value="1995-08-15" />
@@ -221,78 +438,100 @@
           <label for="tob">Time of Birth (24h)</label>
           <input type="time" id="tob" step="60" value="10:30" />
         </div>
-        <div>
-          <label for="city">City Preset</label>
-          <select id="city"></select>
+        <div class="span-2-sm">
+          <label for="placeInput">Place of Birth (Live Search)</label>
+          <div class="place-wrap">
+            <input type="text" id="placeInput" autocomplete="off" placeholder="Type city or town name (e.g., Rudrapur, Delhi)..." />
+            <span class="place-status" id="placeStatus"></span>
+            <div class="suggestions" id="suggestions"></div>
+          </div>
         </div>
-        <div>
-          <label for="mode">Harana Rule</label>
+      </div>
+
+      <div id="selectedChip" class="selected-chip" style="display:none;"></div>
+      <div id="errorMsg" class="error-msg"></div>
+
+      <details>
+        <summary>Manual Coordinates & UTC Offset</summary>
+        <div class="coord-grid">
+          <div>
+            <label for="lat">Latitude (°N)</label>
+            <input type="number" id="lat" step="0.0001" placeholder="e.g. 28.9790" />
+          </div>
+          <div>
+            <label for="lon">Longitude (°E)</label>
+            <input type="number" id="lon" step="0.0001" placeholder="e.g. 79.3999" />
+          </div>
+          <div>
+            <label for="tz">UTC Offset (hours)</label>
+            <input type="number" id="tz" step="0.25" placeholder="e.g. 5.5" />
+          </div>
+        </div>
+      </details>
+
+      <div class="controls-bar no-print">
+        <div class="mode-group">
+          <label for="mode" style="margin:0;">Harana:</label>
           <select id="mode">
             <option value="steepest">Steepest Single Harana</option>
             <option value="cumulative">Cumulative Haranas</option>
           </select>
         </div>
-      </div>
-
-      <details>
-        <summary>Coordinates & UTC Offset</summary>
-        <div class="grid" style="margin-top:10px;">
-          <div>
-            <label for="lat">Latitude (°N)</label>
-            <input type="number" id="lat" step="0.0001" value="28.6139" />
-          </div>
-          <div>
-            <label for="lon">Longitude (°E)</label>
-            <input type="number" id="lon" step="0.0001" value="77.2090" />
-          </div>
-          <div>
-            <label for="tz">UTC Offset (hrs)</label>
-            <input type="number" id="tz" step="0.25" value="5.5" />
-          </div>
+        <div class="btn-group">
+          <button class="primary" id="calcBtn">Calculate Pindayu</button>
+          <button onclick="window.print()">Print / Save PDF</button>
+          <button id="downloadBtn">Save HTML</button>
         </div>
-      </details>
-
-      <div class="btn-row no-print">
-        <button class="primary" id="calcBtn">Calculate Pindayu</button>
-        <button onclick="window.print()">Save / Print PDF</button>
-        <button id="downloadBtn">Save HTML Copy</button>
       </div>
     </section>
 
     <section class="card" id="resultCard" style="display:none;">
-      <div class="hero">
+      <div class="hero-grid">
         <div>
-          <div class="muted" id="bracketLabel">Longevity Bracket</div>
+          <div class="bracket-tag" id="bracketLabel">Estimated Bracket</div>
           <div class="score" id="finalScore">— <small>years</small></div>
-          <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
-          <div class="bar-labels">
+          <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+          <div class="bar-scale">
             <span>0</span>
             <span>Alpayu (32)</span>
             <span>Madhyayu (70)</span>
             <span>Purnayu (100+)</span>
           </div>
+          <div style="margin-top:12px;" id="lagnaFactors"></div>
         </div>
-        <div>
-          <div class="muted"><strong>Lagna Strength (Auto):</strong> <span id="lagnaStrengthText">—</span></div>
-          <div id="lagnaFactors" style="margin-top:4px;"></div>
-          <div class="muted" style="margin-top:10px;">
-            Raw Sum: <strong id="rawSum">—</strong> yrs ·
-            Lagnayu: <strong id="lagnayuVal">—</strong> yrs
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="k">Raw Sum</div>
+            <div class="v" id="rawSum">—</div>
           </div>
-          <div class="muted" id="astroMeta" style="margin-top:4px;"></div>
+          <div class="metric">
+            <div class="k">After Harana</div>
+            <div class="v" id="netSum">—</div>
+          </div>
+          <div class="metric">
+            <div class="k">Lagnayu</div>
+            <div class="v" id="lagnayuVal">—</div>
+          </div>
+          <div class="metric">
+            <div class="k">Lagna Strength</div>
+            <div class="v" id="lagnaStrengthText" style="font-size:13.5px;">—</div>
+          </div>
         </div>
       </div>
+      <p class="footnote" id="astroMeta"></p>
     </section>
 
     <section class="card" id="tableCard" style="display:none;">
-      <div class="scroll">
+      <div class="section-title">Planetary Pindayu Breakdown</div>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Body</th>
               <th>Sign & Degree</th>
               <th class="num">House</th>
-              <th class="num">Raw Yrs</th>
+              <th class="num">Raw</th>
               <th>Harana / Flags</th>
               <th class="num">Net Yrs</th>
             </tr>
@@ -300,8 +539,8 @@
           <tbody id="tbody"></tbody>
         </table>
       </div>
-      <p class="muted" style="margin-top:12px;">
-        * Approximate client-side mean/keplerian sidereal longitudes (Lahiri Ayanamsa). Classical Ayurdaya is a sensitive theoretical baseline—do not read raw totals as a literal date.
+      <p class="footnote">
+        * Sidereal longitudes use client-side Keplerian approximations with Lahiri Ayanamsa. Classical Ayurdaya is a sensitive theoretical baseline—never treat the raw number as a literal date.
       </p>
     </section>
   </div>
@@ -309,25 +548,6 @@
   <script>
     const SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
     const SIGN_LORDS = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
-
-    const CITIES = [
-      { name: "New Delhi, IN", lat: 28.6139, lon: 77.2090, tz: 5.5 },
-      { name: "Mumbai, IN", lat: 19.0760, lon: 72.8777, tz: 5.5 },
-      { name: "Bengaluru, IN", lat: 12.9716, lon: 77.5946, tz: 5.5 },
-      { name: "Kolkata, IN", lat: 22.5726, lon: 88.3639, tz: 5.5 },
-      { name: "Chennai, IN", lat: 13.0827, lon: 80.2707, tz: 5.5 },
-      { name: "Jaipur, IN", lat: 26.9124, lon: 75.7873, tz: 5.5 },
-      { name: "Lucknow, IN", lat: 26.8467, lon: 80.9462, tz: 5.5 },
-      { name: "Dehradun, IN", lat: 30.3165, lon: 78.0322, tz: 5.5 },
-      { name: "Rudrapur, IN", lat: 28.9790, lon: 79.3999, tz: 5.5 },
-      { name: "Hyderabad, IN", lat: 17.3850, lon: 78.4867, tz: 5.5 },
-      { name: "Pune, IN", lat: 18.5204, lon: 73.8567, tz: 5.5 },
-      { name: "Ahmedabad, IN", lat: 23.0225, lon: 72.5714, tz: 5.5 },
-      { name: "London, UK", lat: 51.5072, lon: -0.1276, tz: 0 },
-      { name: "New York, USA", lat: 40.7128, lon: -74.0060, tz: -5 },
-      { name: "Dubai, UAE", lat: 25.2048, lon: 55.2708, tz: 4 }
-    ];
-
     const PARAMAYU = { Sun:19, Moon:25, Mars:15, Mercury:12, Jupiter:15, Venus:21, Saturn:20 };
     const DEBIL = { Sun:190, Moon:213, Mars:118, Mercury:345, Jupiter:275, Venus:177, Saturn:20 };
     const COMBUST_ORB = { Moon:12, Mars:17, Mercury:14, Jupiter:11, Venus:10, Saturn:15 };
@@ -341,17 +561,127 @@
       Saturn: ["Sun","Moon","Mars"]
     };
 
-    const citySel = document.getElementById("city");
-    CITIES.forEach((c, i) => {
-      const o = document.createElement("option");
-      o.value = i; o.textContent = c.name;
-      citySel.appendChild(o);
+    const placeInput = document.getElementById("placeInput");
+    const placeStatus = document.getElementById("placeStatus");
+    const suggestionsEl = document.getElementById("suggestions");
+    const selectedChip = document.getElementById("selectedChip");
+    const errorMsg = document.getElementById("errorMsg");
+
+    let selectedTimezone = null;
+    let searchTimer = null;
+
+    function showError(msg) {
+      if (!msg) { errorMsg.classList.remove("show"); errorMsg.textContent = ""; return; }
+      errorMsg.textContent = msg;
+      errorMsg.classList.add("show");
+    }
+
+    // Compute UTC offset (in hours) for an IANA timezone on a specific local date
+    function getOffsetHours(timeZone, dateStr) {
+      try {
+        const [y, m, d] = dateStr.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          timeZoneName: "shortOffset"
+        }).formatToParts(dt);
+        const tzPart = parts.find(p => p.type === "timeZoneName")?.value || "GMT";
+        if (tzPart === "GMT" || tzPart === "UTC") return 0;
+        const match = tzPart.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+        if (!match) return 0;
+        const sign = match[1] === "-" ? -1 : 1;
+        const hrs = parseInt(match[2], 10);
+        const mins = match[3] ? parseInt(match[3], 10) : 0;
+        return sign * (hrs + mins / 60);
+      } catch {
+        return 0;
+      }
+    }
+
+    function updateSelectedChip(label, lat, lon, tzName, tzOffset) {
+      selectedChip.style.display = "inline-flex";
+      const sign = tzOffset >= 0 ? "+" : "";
+      selectedChip.innerHTML = `<strong>${label}</strong> · ${lat.toFixed(4)}°, ${lon.toFixed(4)}° · ${tzName || "UTC"} (UTC${sign}${tzOffset})`;
+    }
+
+    async function searchPlaces(query) {
+      const q = query.trim();
+      if (q.length < 2) {
+        suggestionsEl.classList.remove("open");
+        suggestionsEl.innerHTML = "";
+        placeStatus.textContent = "";
+        return;
+      }
+      placeStatus.textContent = "Searching...";
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("API error");
+        const data = await res.json();
+        const results = data.results || [];
+        placeStatus.textContent = "";
+        if (!results.length) {
+          suggestionsEl.innerHTML = `<div class="sug-item"><span class="sug-sub">No matching places found</span></div>`;
+          suggestionsEl.classList.add("open");
+          return;
+        }
+        suggestionsEl.innerHTML = results.map((r, idx) => {
+          const region = [r.admin1, r.country].filter(Boolean).join(", ");
+          return `
+            <div class="sug-item" data-idx="${idx}">
+              <div>
+                <div class="sug-main">${r.name}</div>
+                <div class="sug-sub">${region || "Unknown region"}</div>
+              </div>
+              <div class="sug-tz">${r.timezone || ""}</div>
+            </div>`;
+        }).join("");
+        suggestionsEl.classList.add("open");
+
+        suggestionsEl.querySelectorAll(".sug-item").forEach(el => {
+          el.addEventListener("click", () => {
+            const r = results[Number(el.dataset.idx)];
+            if (!r) return;
+            const dobVal = document.getElementById("dob").value || "2000-01-01";
+            const tzOff = r.timezone ? getOffsetHours(r.timezone, dobVal) : 0;
+            selectedTimezone = r.timezone || null;
+
+            const label = [r.name, r.admin1, r.country].filter(Boolean).join(", ");
+            placeInput.value = label;
+            document.getElementById("lat").value = Number(r.latitude).toFixed(4);
+            document.getElementById("lon").value = Number(r.longitude).toFixed(4);
+            document.getElementById("tz").value = tzOff;
+
+            updateSelectedChip(r.name, r.latitude, r.longitude, r.timezone, tzOff);
+            suggestionsEl.classList.remove("open");
+            showError("");
+            calculate();
+          });
+        });
+      } catch {
+        placeStatus.textContent = "";
+        suggestionsEl.innerHTML = `<div class="sug-item"><span class="sug-sub">Could not reach geocoding API. Enter coordinates manually below.</span></div>`;
+        suggestionsEl.classList.add("open");
+      }
+    }
+
+    placeInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => searchPlaces(placeInput.value), 320);
     });
-    citySel.addEventListener("change", () => {
-      const c = CITIES[citySel.value];
-      document.getElementById("lat").value = c.lat;
-      document.getElementById("lon").value = c.lon;
-      document.getElementById("tz").value = c.tz;
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".place-wrap")) suggestionsEl.classList.remove("open");
+    });
+
+    document.getElementById("dob").addEventListener("change", () => {
+      if (selectedTimezone) {
+        const dobVal = document.getElementById("dob").value;
+        if (dobVal) {
+          const tzOff = getOffsetHours(selectedTimezone, dobVal);
+          document.getElementById("tz").value = tzOff;
+        }
+      }
     });
 
     const norm = (x) => ((x % 360) + 360) % 360;
@@ -377,7 +707,13 @@
       const E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
       const xv = Math.cos(E * d2r) - e;
       const yv = Math.sqrt(1 - e * e) * Math.sin(E * d2r);
-      return { lon: norm(Math.atan2(yv, xv) * r2d + w), r: Math.hypot(xv, yv), x: Math.cos(Math.atan2(yv, xv) + w * d2r) * Math.hypot(xv, yv), y: Math.sin(Math.atan2(yv, xv) + w * d2r) * Math.hypot(xv, yv) };
+      const r = Math.hypot(xv, yv);
+      const v = Math.atan2(yv, xv);
+      return {
+        lon: norm(v * r2d + w),
+        x: Math.cos(v + w * d2r) * r,
+        y: Math.sin(v + w * d2r) * r
+      };
     }
 
     function moonLon(d) {
@@ -387,7 +723,7 @@
       const a = 60.2666;
       const e = 0.054900;
       const M = norm(115.3654 + 13.0649929509 * d);
-      let E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
+      const E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
       const xv = a * (Math.cos(E * d2r) - e);
       const yv = a * Math.sqrt(1 - e * e) * Math.sin(E * d2r);
       const v = Math.atan2(yv, xv) * r2d;
@@ -448,13 +784,25 @@
     }
 
     function calculate() {
-      const [y, m, d] = document.getElementById("dob").value.split("-").map(Number);
-      const [hh, mm] = document.getElementById("tob").value.split(":").map(Number);
+      const dobVal = document.getElementById("dob").value;
+      const tobVal = document.getElementById("tob").value;
       const lat = parseFloat(document.getElementById("lat").value);
       const lon = parseFloat(document.getElementById("lon").value);
       const tz = parseFloat(document.getElementById("tz").value);
       const mode = document.getElementById("mode").value;
 
+      if (!dobVal || !tobVal) {
+        showError("Please enter both date and time of birth.");
+        return;
+      }
+      if (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz)) {
+        showError("Please search and select a Place of Birth above (or enter Latitude, Longitude, and UTC offset manually).");
+        return;
+      }
+      showError("");
+
+      const [y, m, d] = dobVal.split("-").map(Number);
+      const [hh, mm] = tobVal.split(":").map(Number);
       const utHours = hh + mm / 60 - tz;
       const jd = julianDay(y, m, d, utHours);
       const ayan = lahiriAyanamsa(jd);
@@ -484,7 +832,6 @@
       const lagnaSid = norm(computeAsc(jd, lat, lon) - ayan);
       const lagnaSign = Math.floor(lagnaSid / 30);
 
-      // Moon phase check for benefic/malefic
       const moonSunArc = norm(sid.Moon - sid.Sun);
       const moonIsBenefic = moonSunArc > 72 && moonSunArc < 288;
       const isMalefic = (p) => p === "Sun" || p === "Mars" || p === "Saturn" || (p === "Moon" && !moonIsBenefic);
@@ -538,7 +885,7 @@
         let net = raw;
         let haranaHtml = "";
         if (cuts.length === 0) {
-          haranaHtml = `<span class="muted">Not applicable</span>`;
+          haranaHtml = `<span style="color:var(--muted);font-size:12px;">Not applicable</span>`;
         } else if (mode === "steepest") {
           const top = cuts.reduce((a, b) => b.r > a.r ? b : a);
           net = raw * (1 - top.r);
@@ -562,12 +909,12 @@
           </tr>`;
       });
 
-      // Auto Lagna Strength
       const lagnaLord = SIGN_LORDS[lagnaSign];
       const llHouse = houses[lagnaLord];
       const benInLagna = ["Jupiter","Venus","Mercury"].some(p => houses[p] === 1);
       const malInLagna = ["Sun","Mars","Saturn"].some(p => houses[p] === 1);
       const llStrong = [1,4,5,7,9,10].includes(llHouse);
+
       let lStrengthScore = 0;
       const lFactors = [];
       if (llStrong) { lStrengthScore++; lFactors.push("Lagna lord in Kendra/Trikona"); }
@@ -578,17 +925,18 @@
       const lagnayu = lagnaStrong ? (lagnaSid / 30) : ((lagnaSid % 30) / 30);
       const finalYears = Math.max(0, netSum + lagnayu);
 
-      document.getElementById("lagnaStrengthText").textContent = lagnaStrong ? "Strong (Full Lagnayu)" : "Moderate/Weak (Degree Portion)";
-      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral placement"]).map(f => `<span class="pill">${f}</span>`).join("");
-      document.getElementById("rawSum").textContent = rawSum.toFixed(2);
-      document.getElementById("lagnayuVal").textContent = lagnayu.toFixed(2);
+      document.getElementById("lagnaStrengthText").textContent = lagnaStrong ? "Strong" : "Moderate / Weak";
+      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral Lagna placement"]).map(f => `<span class="pill">${f}</span>`).join("");
+      document.getElementById("rawSum").textContent = `${rawSum.toFixed(2)} yrs`;
+      document.getElementById("netSum").textContent = `${netSum.toFixed(2)} yrs`;
+      document.getElementById("lagnayuVal").textContent = `${lagnayu.toFixed(2)} yrs`;
       document.getElementById("finalScore").innerHTML = `${finalYears.toFixed(2)} <small>years</small>`;
-      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Lahiri Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)}`;
+      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Lahiri Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)} · Lat/Lon: ${lat.toFixed(4)}°, ${lon.toFixed(4)}° (UTC${tz >= 0 ? "+" : ""}${tz})`;
 
       let bracket = "Purnayu (Long)";
       if (finalYears < 32) bracket = "Alpayu (Short)";
       else if (finalYears < 70) bracket = "Madhyayu (Medium)";
-      document.getElementById("bracketLabel").textContent = `Estimated Bracket: ${bracket}`;
+      document.getElementById("bracketLabel").textContent = `Estimated Bracket · ${bracket}`;
       document.getElementById("barFill").style.width = `${Math.min(100, (finalYears / 100) * 100)}%`;
 
       document.getElementById("resultCard").style.display = "block";
@@ -596,7 +944,9 @@
     }
 
     document.getElementById("calcBtn").addEventListener("click", calculate);
-    document.getElementById("mode").addEventListener("change", calculate);
+    document.getElementById("mode").addEventListener("change", () => {
+      if (document.getElementById("lat").value && document.getElementById("lon").value) calculate();
+    });
     document.getElementById("downloadBtn").addEventListener("click", () => {
       const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
       const a = document.createElement("a");
@@ -604,8 +954,6 @@
       a.download = "pindayu_calculator.html";
       a.click();
     });
-
-    calculate();
   </script>
 </body>
 </html>
