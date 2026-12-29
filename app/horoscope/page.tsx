@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type HoroscopeData = {
@@ -18,46 +19,29 @@ type HoroscopeData = {
   pisces: string;
 };
 
+type ZodiacKey = keyof Omit<HoroscopeData, "date">;
+
 type Zodiac = {
-  key: keyof Omit<HoroscopeData, "date">;
+  key: ZodiacKey;
   name: string;
   hindi: string;
   symbol: string;
+  element: "Fire" | "Earth" | "Air" | "Water";
 };
 
 const zodiacSigns: Zodiac[] = [
-  { key: "aries", name: "Aries", hindi: "Mesha", symbol: "♈" },
-  { key: "taurus", name: "Taurus", hindi: "Vrishabha", symbol: "♉" },
-  { key: "gemini", name: "Gemini", hindi: "Mithuna", symbol: "♊" },
-  { key: "cancer", name: "Cancer", hindi: "Karka", symbol: "♋" },
-  { key: "leo", name: "Leo", hindi: "Simha", symbol: "♌" },
-  { key: "virgo", name: "Virgo", hindi: "Kanya", symbol: "♍" },
-  { key: "libra", name: "Libra", hindi: "Tula", symbol: "♎" },
-  {
-    key: "scorpio",
-    name: "Scorpio",
-    hindi: "Vrishchika",
-    symbol: "♏",
-  },
-  {
-    key: "sagittarius",
-    name: "Sagittarius",
-    hindi: "Dhanu",
-    symbol: "♐",
-  },
-  {
-    key: "capricorn",
-    name: "Capricorn",
-    hindi: "Makara",
-    symbol: "♑",
-  },
-  {
-    key: "aquarius",
-    name: "Aquarius",
-    hindi: "Kumbha",
-    symbol: "♒",
-  },
-  { key: "pisces", name: "Pisces", hindi: "Meena", symbol: "♓" },
+  { key: "aries", name: "Aries", hindi: "Mesha", symbol: "♈", element: "Fire" },
+  { key: "taurus", name: "Taurus", hindi: "Vrishabha", symbol: "♉", element: "Earth" },
+  { key: "gemini", name: "Gemini", hindi: "Mithuna", symbol: "♊", element: "Air" },
+  { key: "cancer", name: "Cancer", hindi: "Karka", symbol: "♋", element: "Water" },
+  { key: "leo", name: "Leo", hindi: "Simha", symbol: "♌", element: "Fire" },
+  { key: "virgo", name: "Virgo", hindi: "Kanya", symbol: "♍", element: "Earth" },
+  { key: "libra", name: "Libra", hindi: "Tula", symbol: "♎", element: "Air" },
+  { key: "scorpio", name: "Scorpio", hindi: "Vrishchika", symbol: "♏", element: "Water" },
+  { key: "sagittarius", name: "Sagittarius", hindi: "Dhanu", symbol: "♐", element: "Fire" },
+  { key: "capricorn", name: "Capricorn", hindi: "Makara", symbol: "♑", element: "Earth" },
+  { key: "aquarius", name: "Aquarius", hindi: "Kumbha", symbol: "♒", element: "Air" },
+  { key: "pisces", name: "Pisces", hindi: "Meena", symbol: "♓", element: "Water" },
 ];
 
 const HOROSCOPE_URL =
@@ -65,19 +49,21 @@ const HOROSCOPE_URL =
 
 export default function HoroscopePage() {
   const [data, setData] = useState<HoroscopeData | null>(null);
-  const [selected, setSelected] = useState<
-    Zodiac["key"]
-  >("aries");
+  const [selected, setSelected] = useState<ZodiacKey>("aries");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function fetchHoroscope() {
       try {
         setLoading(true);
+        setError(false);
 
         const response = await fetch(HOROSCOPE_URL, {
           cache: "no-store",
+          signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -85,1229 +71,850 @@ export default function HoroscopePage() {
         }
 
         const json = (await response.json()) as HoroscopeData;
-
         setData(json);
       } catch (err) {
-        console.error(err);
-        setError(true);
+        if ((err as Error).name !== "AbortError") {
+          console.error(err);
+          setError(true);
+        }
       } finally {
         setLoading(false);
       }
     }
 
     fetchHoroscope();
+    return () => controller.abort();
   }, []);
 
   const currentSign = useMemo(
-    () =>
-      zodiacSigns.find(
-        (sign) => sign.key === selected
-      ),
+    () => zodiacSigns.find((sign) => sign.key === selected) ?? zodiacSigns[0],
     [selected]
   );
 
-  const horoscope =
-    data?.[selected] ?? "";
+  const horoscopeHtml = useMemo(() => {
+    const raw = data?.[selected];
+    return typeof raw === "string" ? raw.trim() : "";
+  }, [data, selected]);
+
+  function handleSelectSign(key: ZodiacKey, scrollToReading = false) {
+    setSelected(key);
+    if (scrollToReading && typeof window !== "undefined" && window.innerWidth < 820) {
+      document.getElementById("reading")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   return (
-    <main className="kd-page">
-
-      {/* =========================================
-          HERO
-      ========================================= */}
-
-      <section className="kd-hero">
-
-        <div className="kd-hero-glow" />
-
-        <div className="kd-hero-inner">
-
-          <div className="kd-brand-row">
-
-            <div className="kd-brand">
-              Mauksh
-            </div>
-
-            <div className="kd-brand-line" />
-
-            <div className="kd-brand-caption">
-              VEDIC ASTROLOGY
-            </div>
-
+    <main className="mk-page">
+      {/* HERO */}
+      <section className="mk-hero">
+        <div className="mk-hero-glow" aria-hidden="true" />
+        <div className="mk-hero-inner">
+          <div className="mk-brand-row">
+            <span className="mk-brand">Mauksh</span>
+            <span className="mk-brand-line" aria-hidden="true" />
+            <span className="mk-brand-caption">VEDIC JYOTISH · DAILY RASHIFAL</span>
           </div>
 
-
-          <div className="kd-hero-content">
-
-            <div className="kd-hero-copy">
-
-              <span className="kd-small-label">
-                DAILY HOROSCOPE
-              </span>
-
+          <div className="mk-hero-content">
+            <div className="mk-hero-copy">
+              <span className="mk-eyebrow">DAILY HOROSCOPE</span>
               <h1>
                 Written in the
                 <br />
                 <em>stars.</em>
               </h1>
-
               <p>
-                Your daily Vedic astrology
-                guidance, interpreted through
-                the planetary energies of the day.
+                Thoughtful daily Vedic guidance shaped by planetary transits,
+                clarity, and grounded self-awareness.
               </p>
 
+              <div className="mk-hero-actions">
+                <a href="#selector" className="mk-btn-primary">
+                  Choose Your Rashi
+                </a>
+                <Link href="/kundali-matching" className="mk-btn-ghost">
+                  Kundali Matching
+                </Link>
+              </div>
             </div>
 
-
-            <div className="kd-hero-symbol">
-
-              <div className="kd-orbit orbit-one" />
-              <div className="kd-orbit orbit-two" />
-
-              <span>✦</span>
-
+            <div className="mk-hero-symbol" aria-hidden="true">
+              <div className="mk-orbit mk-orbit-one" />
+              <div className="mk-orbit mk-orbit-two" />
+              <span className="mk-center-glyph">{currentSign.symbol}</span>
             </div>
-
           </div>
 
-
-          <div className="kd-hero-bottom">
-
-            <span>
-              {data?.date || "Loading date..."}
-            </span>
-
-            <span className="kd-scroll">
-              SELECT YOUR RASHI ↓
-            </span>
-
+          <div className="mk-hero-bottom">
+            <span>{data?.date || "Fetching today’s Panchang date…"}</span>
+            <a href="#selector" className="mk-scroll-link">
+              12 RASHIS ↓
+            </a>
           </div>
-
         </div>
-
       </section>
 
+      {/* SELECTOR */}
+      <section id="selector" className="mk-selector-section">
+        <div className="mk-selector-inner">
+          <div className="mk-selector-top">
+            <div className="mk-selector-heading">
+              <span className="mk-step">01</span>
+              <div>
+                <span className="mk-section-label">SELECT SIGN</span>
+                <h2>
+                  Choose your <em>Rashi.</em>
+                </h2>
+              </div>
+            </div>
 
-      {/* =========================================
-          SELECTOR
-      ========================================= */}
-
-      <section className="kd-selector-section">
-
-        <div className="kd-selector-inner">
-
-          <div className="kd-selector-heading">
-
-            <span className="kd-number">
-              01
-            </span>
-
-            <div>
-              <span className="kd-section-label">
-                YOUR ZODIAC
+            <div className="mk-select-wrap">
+              <label htmlFor="rashi-select" className="mk-sr-only">
+                Select your zodiac sign
+              </label>
+              <span className="mk-select-symbol" aria-hidden="true">
+                {currentSign.symbol}
               </span>
-
-              <h2>
-                Choose your
-                <br />
-                <em>Rashi.</em>
-              </h2>
+              <select
+                id="rashi-select"
+                value={selected}
+                onChange={(e) => handleSelectSign(e.target.value as ZodiacKey, false)}
+              >
+                {zodiacSigns.map((sign) => (
+                  <option key={sign.key} value={sign.key}>
+                    {sign.symbol} {sign.name} — {sign.hindi} ({sign.element})
+                  </option>
+                ))}
+              </select>
+              <span className="mk-select-arrow" aria-hidden="true">
+                ▾
+              </span>
             </div>
-
           </div>
 
-
-          <div className="kd-select-wrap">
-
-            <span className="kd-select-symbol">
-              {currentSign?.symbol}
-            </span>
-
-            <select
-              value={selected}
-              onChange={(event) =>
-                setSelected(
-                  event.target.value as Zodiac["key"]
-                )
-              }
-            >
-              {zodiacSigns.map((sign) => (
-                <option
+          <div className="mk-pill-grid" role="tablist" aria-label="Zodiac signs">
+            {zodiacSigns.map((sign) => {
+              const active = sign.key === selected;
+              return (
+                <button
                   key={sign.key}
-                  value={sign.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectSign(sign.key, true)}
+                  className={`mk-pill ${active ? "is-active" : ""}`}
                 >
-                  {sign.symbol} {sign.name} —{" "}
-                  {sign.hindi}
-                </option>
-              ))}
-            </select>
-
-            <span className="kd-select-arrow">
-              ↓
-            </span>
-
+                  <span className="mk-pill-symbol">{sign.symbol}</span>
+                  <span className="mk-pill-name">{sign.name}</span>
+                  <span className="mk-pill-hindi">{sign.hindi}</span>
+                </button>
+              );
+            })}
           </div>
-
         </div>
-
       </section>
 
-
-      {/* =========================================
-          HOROSCOPE CONTENT
-      ========================================= */}
-
-      <section className="kd-reading-section">
-
-        <div className="kd-reading-inner">
-
+      {/* READING */}
+      <section id="reading" className="mk-reading-section">
+        <div className="mk-reading-inner">
           {loading && (
-
-            <div className="kd-state">
-              <div className="kd-spinner" />
-              <p>
-                Reading the stars...
-              </p>
+            <div className="mk-state" role="status" aria-live="polite">
+              <div className="mk-spinner" />
+              <p>Reading today’s planetary alignment…</p>
             </div>
-
           )}
-
 
           {error && !loading && (
-
-            <div className="kd-state">
-
-              <span className="kd-state-icon">
-                ✦
-              </span>
-
-              <h2>
-                Horoscope unavailable
-              </h2>
-
-              <p>
-                We couldn't load today's
-                horoscope. Please refresh the page.
-              </p>
-
+            <div className="mk-state">
+              <span className="mk-state-icon">✦</span>
+              <h2>Horoscope unavailable</h2>
+              <p>We couldn’t load today’s reading. Please refresh to try again.</p>
             </div>
-
           )}
 
-
-          {!loading &&
-            !error &&
-            data &&
-            currentSign && (
-
-              <article className="kd-reading">
-
-                {/* READING HEADER */}
-
-                <div className="kd-reading-header">
-
-                  <div className="kd-reading-meta">
-
-                    <span>
-                      DAILY READING
-                    </span>
-
-                    <span>
-                      {data.date}
-                    </span>
-
-                  </div>
-
-
-                  <div className="kd-sign-display">
-
-                    <div className="kd-sign-icon">
-                      {currentSign.symbol}
-                    </div>
-
-                    <div>
-
-                      <h2>
-                        {currentSign.name}
-                      </h2>
-
-                      <p>
-                        {currentSign.hindi}
-                      </p>
-
-                    </div>
-
-                  </div>
-
-
-                  <div className="kd-reading-mark">
-                    ✦
-                  </div>
-
+          {!loading && !error && data && (
+            <article className="mk-reading-card">
+              <header className="mk-reading-header">
+                <div className="mk-reading-meta">
+                  <span className="mk-meta-tag">DAILY READING</span>
+                  <span className="mk-meta-date">{data.date}</span>
+                  <span className="mk-meta-element">{currentSign.element} Element</span>
                 </div>
 
+                <div className="mk-sign-display">
+                  <div className="mk-sign-icon" aria-hidden="true">
+                    {currentSign.symbol}
+                  </div>
+                  <div>
+                    <h2>{currentSign.name}</h2>
+                    <p>{currentSign.hindi} Rashi</p>
+                  </div>
+                </div>
 
-                {/* ORIGINAL MAUKSH CONTENT */}
+                <div className="mk-reading-mark" aria-hidden="true">
+                  ✦
+                </div>
+              </header>
 
+              {horoscopeHtml ? (
                 <div
-                  className="kd-mauksh-content"
-                  dangerouslySetInnerHTML={{
-                    __html: horoscope,
-                  }}
+                  className="mk-content"
+                  dangerouslySetInnerHTML={{ __html: horoscopeHtml }}
                 />
-
-              </article>
-
-            )}
-
+              ) : (
+                <div className="mk-empty-reading">
+                  <p>Today’s note for {currentSign.name} is being updated.</p>
+                </div>
+              )}
+            </article>
+          )}
         </div>
-
       </section>
 
-
-      {/* =========================================
-          FOOTER
-      ========================================= */}
-
-      <footer className="kd-footer">
-
-        <div className="kd-footer-inner">
-
+      {/* FOOTER */}
+      <footer className="mk-footer">
+        <div className="mk-footer-inner">
           <div>
-
-            <div className="kd-footer-brand">
-              Mauksh
-            </div>
-
+            <div className="mk-footer-brand">Mauksh</div>
             <p>
-              Ancient wisdom.
+              Ancient Jyotish wisdom.
               <br />
-              Modern perspective.
+              Clear, grounded perspective.
             </p>
-
           </div>
-
-          <div className="kd-footer-symbol">
-            ✦
+          <div className="mk-footer-links">
+            <Link href="/numerology">Numerology</Link>
+            <Link href="/daily-energy">Daily Energy</Link>
+            <a href="https://mauksh.com">Shop</a>
           </div>
-
         </div>
-
       </footer>
 
-
       <style jsx>{`
-
-        /* =====================================
-           ROOT
-        ===================================== */
-
-        .kd-page {
+        .mk-page {
           min-height: 100vh;
-
-          background:
-            #f3eee4;
-
-          color:
-            #171512;
-
-          font-family:
-            Inter,
-            -apple-system,
-            BlinkMacSystemFont,
-            "Segoe UI",
-            sans-serif;
+          background: #f6f1e7;
+          color: #191612;
+          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
 
-
-        /* =====================================
-           HERO
-        ===================================== */
-
-        .kd-hero {
-          position: relative;
-
-          overflow: hidden;
-
-          background:
-            #181613;
-
-          color:
-            #f4eee3;
-        }
-
-        .kd-hero-glow {
+        .mk-sr-only {
           position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+        }
 
-          width: 650px;
-          height: 650px;
+        /* HERO */
+        .mk-hero {
+          position: relative;
+          overflow: hidden;
+          background: radial-gradient(circle at 80% 15%, #2a241b 0%, #171411 65%);
+          color: #f5efe4;
+        }
 
-          top: -350px;
-          right: -120px;
-
+        .mk-hero-glow {
+          position: absolute;
+          width: 680px;
+          height: 680px;
+          top: -320px;
+          right: -140px;
           border-radius: 50%;
-
-          background:
-            radial-gradient(
-              circle,
-              rgba(184, 144, 76, .16),
-              transparent 68%
-            );
-
+          background: radial-gradient(circle, rgba(195, 161, 102, 0.2), transparent 68%);
           pointer-events: none;
         }
 
-        .kd-hero-inner {
+        .mk-hero-inner {
           position: relative;
-
-          max-width: 1240px;
-
+          max-width: 1200px;
           margin: 0 auto;
-
-          padding:
-            30px 40px
-            45px;
+          padding: 28px 32px 40px;
         }
 
-        .kd-brand-row {
+        .mk-brand-row {
           display: flex;
-
           align-items: center;
-
-          gap: 16px;
+          gap: 14px;
         }
 
-        .kd-brand {
-          color:
-            #c3a166;
-
+        .mk-brand {
+          color: #c9a76a;
           font-size: 12px;
-
           font-weight: 700;
-
-          letter-spacing: 4px;
+          letter-spacing: 0.28em;
+          text-transform: uppercase;
         }
 
-        .kd-brand-line {
-          width: 50px;
-
+        .mk-brand-line {
+          width: 44px;
           height: 1px;
-
-          background:
-            #4c463d;
+          background: rgba(201, 167, 106, 0.35);
         }
 
-        .kd-brand-caption {
-          color:
-            #837d73;
-
-          font-size: 9px;
-
-          letter-spacing: 2px;
+        .mk-brand-caption {
+          color: #9b9387;
+          font-size: 10px;
+          letter-spacing: 0.2em;
         }
 
-
-        .kd-hero-content {
-          min-height: 560px;
-
+        .mk-hero-content {
+          min-height: 460px;
           display: grid;
-
-          grid-template-columns:
-            1fr 400px;
-
+          grid-template-columns: 1.25fr 0.75fr;
           align-items: center;
-
-          gap: 80px;
+          gap: 56px;
+          padding: 36px 0;
         }
 
-        .kd-small-label {
-          display: block;
-
-          margin-bottom: 22px;
-
-          color:
-            #b28b4e;
-
+        .mk-eyebrow {
+          display: inline-block;
+          margin-bottom: 16px;
+          color: #c3a166;
           font-size: 11px;
-
           font-weight: 700;
-
-          letter-spacing: 3px;
+          letter-spacing: 0.24em;
         }
 
-        .kd-hero-copy h1 {
+        .mk-hero-copy h1 {
           margin: 0;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size:
-            clamp(70px, 9vw, 125px);
-
-          line-height: .86;
-
-          letter-spacing: -5px;
-
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: clamp(54px, 8vw, 108px);
+          line-height: 0.92;
+          letter-spacing: -0.04em;
           font-weight: 500;
         }
 
-        .kd-hero-copy h1 em {
-          color:
-            #c5a66e;
-
+        .mk-hero-copy h1 em {
+          color: #d1b277;
           font-style: italic;
         }
 
-        .kd-hero-copy p {
+        .mk-hero-copy p {
           max-width: 470px;
-
-          margin: 35px 0 0;
-
-          color:
-            #a6a096;
-
+          margin: 24px 0 0;
+          color: #b4ada1;
           font-size: 16px;
-
-          line-height: 1.75;
+          line-height: 1.7;
         }
 
-
-        /* ORBIT */
-
-        .kd-hero-symbol {
-          position: relative;
-
-          width: 330px;
-          height: 330px;
-
-          margin: auto;
-
+        .mk-hero-actions {
           display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-top: 28px;
+        }
 
+        .mk-btn-primary {
+          padding: 12px 22px;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #d1b277, #9c6e26);
+          color: #16130f;
+          font-size: 13px;
+          font-weight: 700;
+          text-decoration: none;
+          transition: transform 0.18s ease;
+        }
+
+        .mk-btn-primary:hover {
+          transform: translateY(-1px);
+        }
+
+        .mk-btn-ghost {
+          padding: 12px 20px;
+          border-radius: 999px;
+          border: 1px solid rgba(209, 178, 119, 0.35);
+          color: #efe8da;
+          font-size: 13px;
+          font-weight: 500;
+          text-decoration: none;
+          transition: background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .mk-btn-ghost:hover {
+          background: rgba(209, 178, 119, 0.12);
+          border-color: rgba(209, 178, 119, 0.65);
+        }
+
+        .mk-hero-symbol {
+          position: relative;
+          width: 280px;
+          height: 280px;
+          margin: 0 auto;
+          display: flex;
           align-items: center;
           justify-content: center;
-
-          color:
-            #c5a66e;
-
-          font-size: 45px;
         }
 
-        .kd-orbit {
+        .mk-orbit {
           position: absolute;
-
-          border: 1px solid
-            rgba(197,166,110,.28);
-
+          border: 1px solid rgba(209, 178, 119, 0.28);
           border-radius: 50%;
         }
 
-        .orbit-one {
-          width: 250px;
-          height: 250px;
-
-          transform:
-            rotate(-28deg)
-            scaleX(.7);
+        .mk-orbit-one {
+          width: 215px;
+          height: 215px;
+          transform: rotate(-24deg) scaleX(0.76);
         }
 
-        .orbit-two {
-          width: 330px;
-          height: 330px;
-
-          transform:
-            rotate(42deg)
-            scaleX(.55);
+        .mk-orbit-two {
+          width: 280px;
+          height: 280px;
+          transform: rotate(38deg) scaleX(0.62);
         }
 
-        .kd-hero-symbol span {
+        .mk-center-glyph {
           position: relative;
-
           z-index: 2;
+          color: #d1b277;
+          font-size: 56px;
         }
 
-
-        .kd-hero-bottom {
-          padding-top: 25px;
-
-          border-top:
-            1px solid #35312d;
-
+        .mk-hero-bottom {
+          padding-top: 20px;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
           display: flex;
-
           justify-content: space-between;
-
-          color:
-            #8d877e;
-
-          font-size: 11px;
-
-          letter-spacing: 2px;
-        }
-
-        .kd-scroll {
-          color:
-            #b28b4e;
-        }
-
-
-        /* =====================================
-           SELECTOR
-        ===================================== */
-
-        .kd-selector-section {
-          background:
-            #eee8dd;
-
-          border-bottom:
-            1px solid #d7cec0;
-        }
-
-        .kd-selector-inner {
-          max-width: 1240px;
-
-          margin: 0 auto;
-
-          padding:
-            90px 40px;
-
-          display: grid;
-
-          grid-template-columns:
-            1fr 1fr;
-
-          gap: 80px;
-
           align-items: center;
-        }
-
-        .kd-selector-heading {
-          display: flex;
-
-          gap: 25px;
-        }
-
-        .kd-number {
-          color:
-            #a27a3e;
-
+          color: #9b9387;
           font-size: 11px;
-
-          letter-spacing: 2px;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
         }
 
-        .kd-section-label {
-          display: block;
+        .mk-scroll-link {
+          color: #d1b277;
+          text-decoration: none;
+          font-weight: 600;
+        }
 
-          margin-bottom: 15px;
+        /* SELECTOR */
+        .mk-selector-section {
+          background: #efe9dc;
+          border-bottom: 1px solid #d9cfbe;
+        }
 
-          color:
-            #a27a3e;
+        .mk-selector-inner {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 56px 32px;
+        }
 
-          font-size: 10px;
+        .mk-selector-top {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 36px;
+          align-items: end;
+          margin-bottom: 32px;
+        }
 
+        .mk-selector-heading {
+          display: flex;
+          gap: 18px;
+          align-items: flex-start;
+        }
+
+        .mk-step {
+          color: #966a24;
+          font-size: 12px;
           font-weight: 700;
-
-          letter-spacing: 3px;
+          letter-spacing: 0.16em;
+          margin-top: 8px;
         }
 
-        .kd-selector-heading h2 {
+        .mk-section-label {
+          display: block;
+          color: #966a24;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.24em;
+          margin-bottom: 8px;
+        }
+
+        .mk-selector-heading h2 {
           margin: 0;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size:
-            clamp(50px, 6vw, 75px);
-
-          line-height: .92;
-
-          letter-spacing: -3px;
-
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: clamp(36px, 4.5vw, 56px);
+          line-height: 1;
+          letter-spacing: -0.03em;
           font-weight: 500;
         }
 
-        .kd-selector-heading h2 em {
-          color:
-            #a27a3e;
-
+        .mk-selector-heading h2 em {
+          color: #966a24;
           font-style: italic;
         }
 
-
-        .kd-select-wrap {
+        .mk-select-wrap {
           position: relative;
-
           display: flex;
-
           align-items: center;
         }
 
-        .kd-select-symbol {
+        .mk-select-symbol {
           position: absolute;
-
-          left: 25px;
-
-          z-index: 2;
-
-          color:
-            #a27a3e;
-
-          font-size: 30px;
-
+          left: 20px;
+          color: #966a24;
+          font-size: 26px;
           pointer-events: none;
         }
 
-        .kd-select-wrap select {
+        .mk-select-wrap select {
           width: 100%;
-
-          height: 82px;
-
-          padding:
-            0 60px
-            0 75px;
-
-          border:
-            1px solid #cfc5b6;
-
-          border-radius: 0;
-
-          outline: none;
-
+          height: 62px;
+          padding: 0 46px 0 60px;
+          border: 1px solid #cbbda6;
+          border-radius: 12px;
+          background: #fbf8f2;
+          color: #1d1914;
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: 19px;
           appearance: none;
-
-          background:
-            #f8f4ec;
-
-          color:
-            #211d19;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size: 23px;
-
           cursor: pointer;
         }
 
-        .kd-select-wrap select:focus {
-          border-color:
-            #a27a3e;
+        .mk-select-wrap select:focus {
+          outline: 2px solid rgba(150, 106, 36, 0.35);
+          border-color: #966a24;
         }
 
-        .kd-select-arrow {
+        .mk-select-arrow {
           position: absolute;
-
-          right: 27px;
-
-          color:
-            #a27a3e;
-
-          font-size: 20px;
-
+          right: 18px;
+          color: #966a24;
+          font-size: 18px;
           pointer-events: none;
         }
 
-
-        /* =====================================
-           READING
-        ===================================== */
-
-        .kd-reading-section {
-          background:
-            #f3eee4;
+        .mk-pill-grid {
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          gap: 10px;
         }
 
-        .kd-reading-inner {
-          max-width: 1080px;
-
-          margin: 0 auto;
-
-          padding:
-            100px 40px
-            120px;
-        }
-
-
-        .kd-reading-header {
-          padding-bottom: 45px;
-
-          border-bottom:
-            1px solid #d5ccbd;
-
+        .mk-pill {
           display: flex;
-
-          align-items: flex-end;
-
-          justify-content: space-between;
-
-          gap: 30px;
-        }
-
-        .kd-reading-meta {
-          display: flex;
-
           flex-direction: column;
-
-          gap: 9px;
-
-          color:
-            #9b9388;
-
-          font-size: 9px;
-
-          letter-spacing: 2px;
+          align-items: center;
+          gap: 2px;
+          padding: 12px 8px;
+          border-radius: 12px;
+          border: 1px solid #d8cebd;
+          background: #fbf8f2;
+          color: #362d22;
+          cursor: pointer;
+          transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         }
 
-        .kd-reading-meta span:first-child {
-          color:
-            #a27a3e;
+        .mk-pill:hover {
+          transform: translateY(-1px);
+          border-color: #b5893f;
+        }
 
+        .mk-pill.is-active {
+          background: #1d1914;
+          border-color: #1d1914;
+          color: #f6efe2;
+        }
+
+        .mk-pill-symbol {
+          font-size: 18px;
+          color: #b5893f;
+        }
+
+        .mk-pill-name {
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .mk-pill-hindi {
+          font-size: 11px;
+          opacity: 0.72;
+        }
+
+        /* READING */
+        .mk-reading-section {
+          background: #f6f1e7;
+        }
+
+        .mk-reading-inner {
+          max-width: 960px;
+          margin: 0 auto;
+          padding: 64px 32px 96px;
+        }
+
+        .mk-reading-card {
+          background: #fcf9f3;
+          border: 1px solid #ded4c3;
+          border-radius: 20px;
+          padding: 40px 44px;
+          box-shadow: 0 12px 32px rgba(42, 30, 12, 0.04);
+        }
+
+        .mk-reading-header {
+          padding-bottom: 28px;
+          border-bottom: 1px solid #e2d8c7;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+        }
+
+        .mk-reading-meta {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          font-size: 11px;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #7c7366;
+        }
+
+        .mk-meta-tag {
+          color: #966a24;
           font-weight: 700;
         }
 
-        .kd-sign-display {
+        .mk-sign-display {
           display: flex;
-
           align-items: center;
-
-          gap: 20px;
+          gap: 18px;
         }
 
-        .kd-sign-icon {
-          width: 70px;
-          height: 70px;
-
+        .mk-sign-icon {
+          width: 64px;
+          height: 64px;
+          border-radius: 16px;
+          border: 1px solid #d5c7b0;
+          background: #f4ede0;
           display: flex;
-
           align-items: center;
           justify-content: center;
-
-          border:
-            1px solid #cfc5b6;
-
-          color:
-            #a27a3e;
-
-          font-size: 38px;
+          color: #966a24;
+          font-size: 34px;
         }
 
-        .kd-sign-display h2 {
+        .mk-sign-display h2 {
           margin: 0;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size: 48px;
-
-          line-height: 1;
-
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: 40px;
+          line-height: 1.05;
           font-weight: 500;
         }
 
-        .kd-sign-display p {
-          margin: 7px 0 0;
-
-          color:
-            #8b847a;
-
-          font-size: 12px;
+        .mk-sign-display p {
+          margin: 4px 0 0;
+          font-size: 13px;
+          color: #7c7366;
         }
 
-        .kd-reading-mark {
-          color:
-            #a27a3e;
-
-          font-size: 20px;
+        .mk-reading-mark {
+          color: #b5893f;
+          font-size: 22px;
         }
 
-
-        /* =====================================
-           MAUKSH CONTENT
-        ===================================== */
-
-        .kd-mauksh-content {
-          padding-top: 55px;
+        .mk-content {
+          padding-top: 32px;
         }
 
-        .kd-mauksh-content :global(h3) {
-          margin:
-            0 0 40px;
-
-          color:
-            #171512;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size:
-            clamp(30px, 5vw, 45px);
-
+        .mk-content :global(h3) {
+          margin: 0 0 22px;
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: clamp(26px, 3.6vw, 36px);
           font-weight: 500;
-
-          line-height: 1.1;
+          line-height: 1.2;
+          color: #191612;
         }
 
-        .kd-mauksh-content :global(p) {
-          margin:
-            0 0 30px;
-
-          color:
-            #4f4941;
-
+        .mk-content :global(p) {
+          margin: 0 0 20px;
           font-size: 17px;
-
-          line-height: 1.9;
+          line-height: 1.85;
+          color: #3d362d;
         }
 
-        .kd-mauksh-content :global(p::first-letter) {
-          color:
-            #a27a3e;
-        }
-
-        .kd-mauksh-content :global(p.truth) {
-          position: relative;
-
-          margin-top: 55px;
-
-          padding:
-            32px 35px;
-
-          border:
-            1px solid #cfc2ae;
-
-          background:
-            #ece5d8;
-
-          color:
-            #29241e;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size: 20px;
-
+        .mk-content :global(p.truth) {
+          margin-top: 32px;
+          padding: 24px 28px;
+          border-left: 3px solid #966a24;
+          border-radius: 0 12px 12px 0;
+          background: #f1eadc;
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: 19px;
           line-height: 1.65;
+          color: #211c16;
         }
 
+        .mk-empty-reading {
+          padding: 36px 0 12px;
+          text-align: center;
+          color: #6f6659;
+        }
 
-        /* =====================================
-           LOADING
-        ===================================== */
-
-        .kd-state {
-          min-height: 450px;
-
+        /* STATE */
+        .mk-state {
+          min-height: 320px;
           display: flex;
-
           flex-direction: column;
-
           align-items: center;
           justify-content: center;
-
           text-align: center;
         }
 
-        .kd-spinner {
+        .mk-spinner {
           width: 34px;
           height: 34px;
-
-          border:
-            2px solid #d5ccbd;
-
-          border-top-color:
-            #a27a3e;
-
+          border: 2px solid #d8cebd;
+          border-top-color: #966a24;
           border-radius: 50%;
-
-          animation:
-            kd-spin .8s linear infinite;
+          animation: mk-spin 0.8s linear infinite;
         }
 
-        @keyframes kd-spin {
+        @keyframes mk-spin {
           to {
             transform: rotate(360deg);
           }
         }
 
-        .kd-state p {
-          margin-top: 18px;
-
-          color:
-            #827b71;
-
-          font-size: 14px;
+        .mk-state p {
+          margin-top: 14px;
+          color: #6f6659;
         }
 
-        .kd-state-icon {
-          color:
-            #a27a3e;
-
+        .mk-state-icon {
+          color: #966a24;
           font-size: 28px;
         }
 
-        .kd-state h2 {
-          margin:
-            15px 0 0;
-
-          font-family:
-            "Playfair Display",
-            Georgia,
-            serif;
-
-          font-size: 40px;
-
+        .mk-state h2 {
+          margin: 12px 0 0;
+          font-family: "Playfair Display", Georgia, serif;
+          font-size: 34px;
           font-weight: 500;
         }
 
-
-        /* =====================================
-           FOOTER
-        ===================================== */
-
-        .kd-footer {
-          background:
-            #181613;
-
-          color:
-            #eee7dc;
+        /* FOOTER */
+        .mk-footer {
+          background: #171411;
+          color: #efe9dc;
         }
 
-        .kd-footer-inner {
-          max-width: 1240px;
-
+        .mk-footer-inner {
+          max-width: 1200px;
           margin: 0 auto;
-
-          padding:
-            45px 40px;
-
+          padding: 36px 32px;
           display: flex;
-
           align-items: center;
-
           justify-content: space-between;
+          gap: 24px;
+          flex-wrap: wrap;
         }
 
-        .kd-footer-brand {
-          color:
-            #c3a166;
-
-          font-size: 11px;
-
-          font-weight: 700;
-
-          letter-spacing: 4px;
-        }
-
-        .kd-footer p {
-          margin: 10px 0 0;
-
-          color:
-            #777169;
-
+        .mk-footer-brand {
+          color: #c9a76a;
           font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.28em;
+          text-transform: uppercase;
+        }
 
+        .mk-footer p {
+          margin: 8px 0 0;
+          color: #8f8679;
+          font-size: 12px;
           line-height: 1.6;
         }
 
-        .kd-footer-symbol {
-          color:
-            #a27a3e;
-
-          font-size: 25px;
+        .mk-footer-links {
+          display: flex;
+          gap: 20px;
         }
 
+        .mk-footer-links a {
+          color: #d6cbb8;
+          font-size: 13px;
+          text-decoration: none;
+        }
 
-        /* =====================================
-           MOBILE
-        ===================================== */
+        .mk-footer-links a:hover {
+          color: #d1b277;
+        }
 
-        @media (max-width: 800px) {
+        @media (max-width: 960px) {
+          .mk-pill-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+          }
+        }
 
-          .kd-hero-inner {
-            padding:
-              25px 22px
-              30px;
+        @media (max-width: 820px) {
+          .mk-hero-inner,
+          .mk-selector-inner,
+          .mk-reading-inner,
+          .mk-footer-inner {
+            padding-left: 20px;
+            padding-right: 20px;
           }
 
-          .kd-brand {
-            font-size: 10px;
-            letter-spacing: 3px;
-          }
-
-          .kd-brand-caption {
+          .mk-brand-caption {
             display: none;
           }
 
-          .kd-hero-content {
-            min-height: auto;
-
+          .mk-hero-content {
             grid-template-columns: 1fr;
-
-            gap: 50px;
-
-            padding:
-              85px 0
-              65px;
+            min-height: auto;
+            gap: 32px;
+            padding: 28px 0;
           }
 
-          .kd-hero-copy h1 {
-            font-size:
-              clamp(58px, 17vw, 88px);
-
-            letter-spacing: -3px;
+          .mk-hero-symbol {
+            width: 190px;
+            height: 190px;
           }
 
-          .kd-hero-copy p {
-            margin-top: 28px;
-
-            font-size: 15px;
+          .mk-orbit-one {
+            width: 145px;
+            height: 145px;
           }
 
-          .kd-hero-symbol {
-            width: 210px;
-            height: 210px;
-
-            font-size: 35px;
+          .mk-orbit-two {
+            width: 190px;
+            height: 190px;
           }
 
-          .orbit-one {
-            width: 165px;
-            height: 165px;
+          .mk-center-glyph {
+            font-size: 40px;
           }
 
-          .orbit-two {
-            width: 210px;
-            height: 210px;
+          .mk-selector-top {
+            grid-template-columns: 1fr;
+            gap: 20px;
           }
 
-          .kd-hero-bottom {
-            font-size: 9px;
-
-            letter-spacing: 1.5px;
+          .mk-pill-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
           }
 
-          .kd-scroll {
-            display: none;
+          .mk-reading-card {
+            padding: 24px 20px;
+            border-radius: 16px;
           }
 
-
-          /* SELECTOR */
-
-          .kd-selector-inner {
-            display: block;
-
-            padding:
-              65px 22px
-              70px;
-          }
-
-          .kd-selector-heading {
-            margin-bottom: 35px;
-          }
-
-          .kd-selector-heading h2 {
-            font-size: 52px;
-          }
-
-          .kd-select-wrap select {
-            height: 68px;
-
-            padding-left: 65px;
-
-            font-size: 20px;
-          }
-
-
-          /* READING */
-
-          .kd-reading-inner {
-            padding:
-              65px 22px
-              80px;
-          }
-
-          .kd-reading-header {
-            align-items: flex-start;
-
+          .mk-reading-header {
             flex-direction: column;
-
-            gap: 25px;
+            align-items: flex-start;
           }
 
-          .kd-reading-meta {
-            order: 2;
-          }
-
-          .kd-sign-display {
-            order: 1;
-          }
-
-          .kd-reading-mark {
+          .mk-reading-mark {
             display: none;
           }
 
-          .kd-sign-icon {
-            width: 58px;
-            height: 58px;
-
-            font-size: 30px;
+          .mk-sign-display h2 {
+            font-size: 32px;
           }
-
-          .kd-sign-display h2 {
-            font-size: 38px;
-          }
-
-          .kd-mauksh-content {
-            padding-top: 40px;
-          }
-
-          .kd-mauksh-content :global(h3) {
-            font-size: 31px;
-
-            margin-bottom: 30px;
-          }
-
-          .kd-mauksh-content :global(p) {
-            font-size: 16px;
-
-            line-height: 1.8;
-
-            margin-bottom: 25px;
-          }
-
-          .kd-mauksh-content :global(p.truth) {
-            padding:
-              23px;
-
-            font-size: 18px;
-          }
-
-
-          /* FOOTER */
-
-          .kd-footer-inner {
-            padding:
-              35px 22px;
-          }
-
         }
-
       `}</style>
-
     </main>
   );
 }
