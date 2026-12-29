@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type HoroscopeData = {
@@ -26,22 +25,21 @@ type Zodiac = {
   name: string;
   hindi: string;
   symbol: string;
-  element: "Fire" | "Earth" | "Air" | "Water";
 };
 
 const zodiacSigns: Zodiac[] = [
-  { key: "aries", name: "Aries", hindi: "Mesha", symbol: "♈", element: "Fire" },
-  { key: "taurus", name: "Taurus", hindi: "Vrishabha", symbol: "♉", element: "Earth" },
-  { key: "gemini", name: "Gemini", hindi: "Mithuna", symbol: "♊", element: "Air" },
-  { key: "cancer", name: "Cancer", hindi: "Karka", symbol: "♋", element: "Water" },
-  { key: "leo", name: "Leo", hindi: "Simha", symbol: "♌", element: "Fire" },
-  { key: "virgo", name: "Virgo", hindi: "Kanya", symbol: "♍", element: "Earth" },
-  { key: "libra", name: "Libra", hindi: "Tula", symbol: "♎", element: "Air" },
-  { key: "scorpio", name: "Scorpio", hindi: "Vrishchika", symbol: "♏", element: "Water" },
-  { key: "sagittarius", name: "Sagittarius", hindi: "Dhanu", symbol: "♐", element: "Fire" },
-  { key: "capricorn", name: "Capricorn", hindi: "Makara", symbol: "♑", element: "Earth" },
-  { key: "aquarius", name: "Aquarius", hindi: "Kumbha", symbol: "♒", element: "Air" },
-  { key: "pisces", name: "Pisces", hindi: "Meena", symbol: "♓", element: "Water" },
+  { key: "aries", name: "Aries", hindi: "Mesha", symbol: "♈" },
+  { key: "taurus", name: "Taurus", hindi: "Vrishabha", symbol: "♉" },
+  { key: "gemini", name: "Gemini", hindi: "Mithuna", symbol: "♊" },
+  { key: "cancer", name: "Cancer", hindi: "Karka", symbol: "♋" },
+  { key: "leo", name: "Leo", hindi: "Simha", symbol: "♌" },
+  { key: "virgo", name: "Virgo", hindi: "Kanya", symbol: "♍" },
+  { key: "libra", name: "Libra", hindi: "Tula", symbol: "♎" },
+  { key: "scorpio", name: "Scorpio", hindi: "Vrishchika", symbol: "♏" },
+  { key: "sagittarius", name: "Sagittarius", hindi: "Dhanu", symbol: "♐" },
+  { key: "capricorn", name: "Capricorn", hindi: "Makara", symbol: "♑" },
+  { key: "aquarius", name: "Aquarius", hindi: "Kumbha", symbol: "♒" },
+  { key: "pisces", name: "Pisces", hindi: "Meena", symbol: "♓" },
 ];
 
 const HOROSCOPE_URL =
@@ -61,16 +59,13 @@ export default function HoroscopePage() {
         setLoading(true);
         setError(false);
 
-        const response = await fetch(HOROSCOPE_URL, {
+        const res = await fetch(HOROSCOPE_URL, {
           cache: "no-store",
           signal: controller.signal,
         });
 
-        if (!response.ok) {
-          throw new Error("Failed to load horoscope");
-        }
-
-        const json = (await response.json()) as HoroscopeData;
+        if (!res.ok) throw new Error("Failed to load horoscope");
+        const json = (await res.json()) as HoroscopeData;
         setData(json);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
@@ -87,7 +82,7 @@ export default function HoroscopePage() {
   }, []);
 
   const currentSign = useMemo(
-    () => zodiacSigns.find((sign) => sign.key === selected) ?? zodiacSigns[0],
+    () => zodiacSigns.find((s) => s.key === selected) ?? zodiacSigns[0],
     [selected]
   );
 
@@ -96,822 +91,304 @@ export default function HoroscopePage() {
     return typeof raw === "string" ? raw.trim() : "";
   }, [data, selected]);
 
-  function handleSelectSign(key: ZodiacKey, scrollToReading = false) {
-    setSelected(key);
-    if (scrollToReading && typeof window !== "undefined" && window.innerWidth < 820) {
-      document.getElementById("reading")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
-
   return (
-    <main className="mk-page">
-      {/* HERO */}
-      <section className="mk-hero">
-        <div className="mk-hero-glow" aria-hidden="true" />
-        <div className="mk-hero-inner">
-          <div className="mk-brand-row">
-            <span className="mk-brand">Mauksh</span>
-            <span className="mk-brand-line" aria-hidden="true" />
-            <span className="mk-brand-caption">VEDIC JYOTISH · DAILY RASHIFAL</span>
-          </div>
-
-          <div className="mk-hero-content">
-            <div className="mk-hero-copy">
-              <span className="mk-eyebrow">DAILY HOROSCOPE</span>
-              <h1>
-                Written in the
-                <br />
-                <em>stars.</em>
-              </h1>
-              <p>
-                Thoughtful daily Vedic guidance shaped by planetary transits,
-                clarity, and grounded self-awareness.
-              </p>
-
-              <div className="mk-hero-actions">
-                <a href="#selector" className="mk-btn-primary">
-                  Choose Your Rashi
-                </a>
-                <Link href="/kundali-matching" className="mk-btn-ghost">
-                  Kundali Matching
-                </Link>
-              </div>
-            </div>
-
-            <div className="mk-hero-symbol" aria-hidden="true">
-              <div className="mk-orbit mk-orbit-one" />
-              <div className="mk-orbit mk-orbit-two" />
-              <span className="mk-center-glyph">{currentSign.symbol}</span>
-            </div>
-          </div>
-
-          <div className="mk-hero-bottom">
-            <span>{data?.date || "Fetching today’s Panchang date…"}</span>
-            <a href="#selector" className="mk-scroll-link">
-              12 RASHIS ↓
-            </a>
-          </div>
+    <main className="mk-h-page">
+      <div className="mk-h-wrap">
+        <div className="mk-h-top">
+          <span className="mk-h-pill">MAUKSH · DAILY RASHIFAL</span>
+          <span className="mk-h-date">{data?.date || "Loading…"}</span>
         </div>
-      </section>
 
-      {/* SELECTOR */}
-      <section id="selector" className="mk-selector-section">
-        <div className="mk-selector-inner">
-          <div className="mk-selector-top">
-            <div className="mk-selector-heading">
-              <span className="mk-step">01</span>
-              <div>
-                <span className="mk-section-label">SELECT SIGN</span>
-                <h2>
-                  Choose your <em>Rashi.</em>
-                </h2>
-              </div>
-            </div>
+        <h1 className="mk-h-title">Daily Horoscope</h1>
+        <p className="mk-h-sub">
+          Minimal Vedic guidance for your Rashi.
+        </p>
 
-            <div className="mk-select-wrap">
-              <label htmlFor="rashi-select" className="mk-sr-only">
-                Select your zodiac sign
-              </label>
-              <span className="mk-select-symbol" aria-hidden="true">
-                {currentSign.symbol}
-              </span>
-              <select
-                id="rashi-select"
-                value={selected}
-                onChange={(e) => handleSelectSign(e.target.value as ZodiacKey, false)}
+        <div className="mk-h-bar">
+          <label htmlFor="mk-rashi" className="mk-h-label">
+            RASHI
+          </label>
+          <select
+            id="mk-rashi"
+            className="mk-h-select"
+            value={selected}
+            onChange={(e) => setSelected(e.target.value as ZodiacKey)}
+          >
+            {zodiacSigns.map((sign) => (
+              <option key={sign.key} value={sign.key}>
+                {sign.symbol} {sign.name} ({sign.hindi})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="mk-h-chips" role="tablist" aria-label="Zodiac signs">
+          {zodiacSigns.map((sign) => {
+            const active = sign.key === selected;
+            return (
+              <button
+                key={sign.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelected(sign.key)}
+                className={`mk-h-chip ${active ? "is-active" : ""}`}
               >
-                {zodiacSigns.map((sign) => (
-                  <option key={sign.key} value={sign.key}>
-                    {sign.symbol} {sign.name} — {sign.hindi} ({sign.element})
-                  </option>
-                ))}
-              </select>
-              <span className="mk-select-arrow" aria-hidden="true">
-                ▾
-              </span>
-            </div>
-          </div>
-
-          <div className="mk-pill-grid" role="tablist" aria-label="Zodiac signs">
-            {zodiacSigns.map((sign) => {
-              const active = sign.key === selected;
-              return (
-                <button
-                  key={sign.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSelectSign(sign.key, true)}
-                  className={`mk-pill ${active ? "is-active" : ""}`}
-                >
-                  <span className="mk-pill-symbol">{sign.symbol}</span>
-                  <span className="mk-pill-name">{sign.name}</span>
-                  <span className="mk-pill-hindi">{sign.hindi}</span>
-                </button>
-              );
-            })}
-          </div>
+                <span>{sign.symbol}</span>
+                <span>{sign.name}</span>
+              </button>
+            );
+          })}
         </div>
-      </section>
 
-      {/* READING */}
-      <section id="reading" className="mk-reading-section">
-        <div className="mk-reading-inner">
-          {loading && (
-            <div className="mk-state" role="status" aria-live="polite">
-              <div className="mk-spinner" />
-              <p>Reading today’s planetary alignment…</p>
-            </div>
-          )}
+        <section className="mk-h-card">
+          {loading && <p className="mk-h-msg">Reading today’s horoscope…</p>}
 
           {error && !loading && (
-            <div className="mk-state">
-              <span className="mk-state-icon">✦</span>
-              <h2>Horoscope unavailable</h2>
-              <p>We couldn’t load today’s reading. Please refresh to try again.</p>
-            </div>
+            <p className="mk-h-msg">
+              Couldn’t load today’s horoscope. Please refresh.
+            </p>
           )}
 
           {!loading && !error && data && (
-            <article className="mk-reading-card">
-              <header className="mk-reading-header">
-                <div className="mk-reading-meta">
-                  <span className="mk-meta-tag">DAILY READING</span>
-                  <span className="mk-meta-date">{data.date}</span>
-                  <span className="mk-meta-element">{currentSign.element} Element</span>
-                </div>
-
-                <div className="mk-sign-display">
-                  <div className="mk-sign-icon" aria-hidden="true">
-                    {currentSign.symbol}
-                  </div>
+            <>
+              <div className="mk-h-card-head">
+                <div className="mk-h-sign">
+                  <span className="mk-h-glyph">{currentSign.symbol}</span>
                   <div>
                     <h2>{currentSign.name}</h2>
-                    <p>{currentSign.hindi} Rashi</p>
+                    <span>{currentSign.hindi}</span>
                   </div>
                 </div>
-
-                <div className="mk-reading-mark" aria-hidden="true">
-                  ✦
-                </div>
-              </header>
+                <span className="mk-h-card-date">{data.date}</span>
+              </div>
 
               {horoscopeHtml ? (
                 <div
-                  className="mk-content"
+                  className="mk-h-body"
                   dangerouslySetInnerHTML={{ __html: horoscopeHtml }}
                 />
               ) : (
-                <div className="mk-empty-reading">
-                  <p>Today’s note for {currentSign.name} is being updated.</p>
-                </div>
+                <p className="mk-h-msg">
+                  Today’s reading for {currentSign.name} isn’t available yet.
+                </p>
               )}
-            </article>
+            </>
           )}
-        </div>
-      </section>
-
-      {/* FOOTER */}
-      <footer className="mk-footer">
-        <div className="mk-footer-inner">
-          <div>
-            <div className="mk-footer-brand">Mauksh</div>
-            <p>
-              Ancient Jyotish wisdom.
-              <br />
-              Clear, grounded perspective.
-            </p>
-          </div>
-          <div className="mk-footer-links">
-            <Link href="/numerology">Numerology</Link>
-            <Link href="/daily-energy">Daily Energy</Link>
-            <a href="https://mauksh.com">Shop</a>
-          </div>
-        </div>
-      </footer>
+        </section>
+      </div>
 
       <style jsx>{`
-        .mk-page {
+        .mk-h-page {
           min-height: 100vh;
-          background: #f6f1e7;
-          color: #191612;
-          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          background: #fcf9f2;
+          color: #261d12;
+          padding: 28px 16px 64px;
         }
 
-        .mk-sr-only {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          overflow: hidden;
-          clip: rect(0, 0, 0, 0);
-          white-space: nowrap;
-        }
-
-        /* HERO */
-        .mk-hero {
-          position: relative;
-          overflow: hidden;
-          background: radial-gradient(circle at 80% 15%, #2a241b 0%, #171411 65%);
-          color: #f5efe4;
-        }
-
-        .mk-hero-glow {
-          position: absolute;
-          width: 680px;
-          height: 680px;
-          top: -320px;
-          right: -140px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(195, 161, 102, 0.2), transparent 68%);
-          pointer-events: none;
-        }
-
-        .mk-hero-inner {
-          position: relative;
-          max-width: 1200px;
+        .mk-h-wrap {
+          max-width: 820px;
           margin: 0 auto;
-          padding: 28px 32px 40px;
         }
 
-        .mk-brand-row {
+        .mk-h-top {
           display: flex;
           align-items: center;
-          gap: 14px;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 10px;
         }
 
-        .mk-brand {
-          color: #c9a76a;
-          font-size: 12px;
-          font-weight: 700;
-          letter-spacing: 0.28em;
-          text-transform: uppercase;
-        }
-
-        .mk-brand-line {
-          width: 44px;
-          height: 1px;
-          background: rgba(201, 167, 106, 0.35);
-        }
-
-        .mk-brand-caption {
-          color: #9b9387;
-          font-size: 10px;
-          letter-spacing: 0.2em;
-        }
-
-        .mk-hero-content {
-          min-height: 460px;
-          display: grid;
-          grid-template-columns: 1.25fr 0.75fr;
-          align-items: center;
-          gap: 56px;
-          padding: 36px 0;
-        }
-
-        .mk-eyebrow {
+        .mk-h-pill {
           display: inline-block;
-          margin-bottom: 16px;
-          color: #c3a166;
+          padding: 5px 12px;
+          border-radius: 999px;
+          background: #f5e6be;
+          color: #8a5a00;
           font-size: 11px;
           font-weight: 700;
-          letter-spacing: 0.24em;
+          letter-spacing: 0.12em;
         }
 
-        .mk-hero-copy h1 {
+        .mk-h-date {
+          font-size: 12px;
+          color: #7c6a4d;
+        }
+
+        .mk-h-title {
           margin: 0;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: clamp(54px, 8vw, 108px);
-          line-height: 0.92;
-          letter-spacing: -0.04em;
+          font-size: clamp(28px, 4vw, 38px);
+          font-weight: 700;
+          color: #1f170e;
+          letter-spacing: -0.02em;
+        }
+
+        .mk-h-sub {
+          margin: 6px 0 22px;
+          font-size: 14px;
+          color: #6f5e44;
+        }
+
+        .mk-h-bar {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 12px;
+        }
+
+        .mk-h-label {
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #8a5a00;
+          flex-shrink: 0;
+        }
+
+        .mk-h-select {
+          flex: 1;
+          height: 46px;
+          padding: 0 14px;
+          border-radius: 12px;
+          border: 1px solid #e4cfa3;
+          background: #ffffff;
+          color: #261d12;
+          font-size: 15px;
           font-weight: 500;
         }
 
-        .mk-hero-copy h1 em {
-          color: #d1b277;
-          font-style: italic;
-        }
-
-        .mk-hero-copy p {
-          max-width: 470px;
-          margin: 24px 0 0;
-          color: #b4ada1;
-          font-size: 16px;
-          line-height: 1.7;
-        }
-
-        .mk-hero-actions {
+        .mk-h-chips {
           display: flex;
           flex-wrap: wrap;
+          gap: 8px;
+          margin-bottom: 20px;
+        }
+
+        .mk-h-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 7px 12px;
+          border-radius: 999px;
+          border: 1px solid #e6d5ad;
+          background: #ffffff;
+          color: #4b3b24;
+          font-size: 12.5px;
+          font-weight: 500;
+          cursor: pointer;
+          transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .mk-h-chip:hover {
+          border-color: #c89b3c;
+          background: #fdf6e4;
+        }
+
+        .mk-h-chip.is-active {
+          background: #b87d14;
+          border-color: #b87d14;
+          color: #ffffff;
+          font-weight: 600;
+        }
+
+        .mk-h-card {
+          background: #ffffff;
+          border: 1px solid #e6d5ad;
+          border-radius: 18px;
+          padding: 24px;
+          box-shadow: 0 8px 24px rgba(120, 82, 16, 0.05);
+        }
+
+        .mk-h-card-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
           gap: 12px;
-          margin-top: 28px;
+          padding-bottom: 16px;
+          border-bottom: 1px solid #f2e7cd;
         }
 
-        .mk-btn-primary {
-          padding: 12px 22px;
-          border-radius: 999px;
-          background: linear-gradient(135deg, #d1b277, #9c6e26);
-          color: #16130f;
-          font-size: 13px;
-          font-weight: 700;
-          text-decoration: none;
-          transition: transform 0.18s ease;
+        .mk-h-sign {
+          display: flex;
+          align-items: center;
+          gap: 12px;
         }
 
-        .mk-btn-primary:hover {
-          transform: translateY(-1px);
-        }
-
-        .mk-btn-ghost {
-          padding: 12px 20px;
-          border-radius: 999px;
-          border: 1px solid rgba(209, 178, 119, 0.35);
-          color: #efe8da;
-          font-size: 13px;
-          font-weight: 500;
-          text-decoration: none;
-          transition: background 0.18s ease, border-color 0.18s ease;
-        }
-
-        .mk-btn-ghost:hover {
-          background: rgba(209, 178, 119, 0.12);
-          border-color: rgba(209, 178, 119, 0.65);
-        }
-
-        .mk-hero-symbol {
-          position: relative;
-          width: 280px;
-          height: 280px;
-          margin: 0 auto;
+        .mk-h-glyph {
+          width: 44px;
+          height: 44px;
+          border-radius: 12px;
+          background: #fbf2da;
+          border: 1px solid #ebd7a8;
+          color: #9e6808;
           display: flex;
           align-items: center;
           justify-content: center;
-        }
-
-        .mk-orbit {
-          position: absolute;
-          border: 1px solid rgba(209, 178, 119, 0.28);
-          border-radius: 50%;
-        }
-
-        .mk-orbit-one {
-          width: 215px;
-          height: 215px;
-          transform: rotate(-24deg) scaleX(0.76);
-        }
-
-        .mk-orbit-two {
-          width: 280px;
-          height: 280px;
-          transform: rotate(38deg) scaleX(0.62);
-        }
-
-        .mk-center-glyph {
-          position: relative;
-          z-index: 2;
-          color: #d1b277;
-          font-size: 56px;
-        }
-
-        .mk-hero-bottom {
-          padding-top: 20px;
-          border-top: 1px solid rgba(255, 255, 255, 0.1);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          color: #9b9387;
-          font-size: 11px;
-          letter-spacing: 0.16em;
-          text-transform: uppercase;
-        }
-
-        .mk-scroll-link {
-          color: #d1b277;
-          text-decoration: none;
-          font-weight: 600;
-        }
-
-        /* SELECTOR */
-        .mk-selector-section {
-          background: #efe9dc;
-          border-bottom: 1px solid #d9cfbe;
-        }
-
-        .mk-selector-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 56px 32px;
-        }
-
-        .mk-selector-top {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 36px;
-          align-items: end;
-          margin-bottom: 32px;
-        }
-
-        .mk-selector-heading {
-          display: flex;
-          gap: 18px;
-          align-items: flex-start;
-        }
-
-        .mk-step {
-          color: #966a24;
-          font-size: 12px;
-          font-weight: 700;
-          letter-spacing: 0.16em;
-          margin-top: 8px;
-        }
-
-        .mk-section-label {
-          display: block;
-          color: #966a24;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.24em;
-          margin-bottom: 8px;
-        }
-
-        .mk-selector-heading h2 {
-          margin: 0;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: clamp(36px, 4.5vw, 56px);
-          line-height: 1;
-          letter-spacing: -0.03em;
-          font-weight: 500;
-        }
-
-        .mk-selector-heading h2 em {
-          color: #966a24;
-          font-style: italic;
-        }
-
-        .mk-select-wrap {
-          position: relative;
-          display: flex;
-          align-items: center;
-        }
-
-        .mk-select-symbol {
-          position: absolute;
-          left: 20px;
-          color: #966a24;
-          font-size: 26px;
-          pointer-events: none;
-        }
-
-        .mk-select-wrap select {
-          width: 100%;
-          height: 62px;
-          padding: 0 46px 0 60px;
-          border: 1px solid #cbbda6;
-          border-radius: 12px;
-          background: #fbf8f2;
-          color: #1d1914;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: 19px;
-          appearance: none;
-          cursor: pointer;
-        }
-
-        .mk-select-wrap select:focus {
-          outline: 2px solid rgba(150, 106, 36, 0.35);
-          border-color: #966a24;
-        }
-
-        .mk-select-arrow {
-          position: absolute;
-          right: 18px;
-          color: #966a24;
-          font-size: 18px;
-          pointer-events: none;
-        }
-
-        .mk-pill-grid {
-          display: grid;
-          grid-template-columns: repeat(6, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .mk-pill {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 2px;
-          padding: 12px 8px;
-          border-radius: 12px;
-          border: 1px solid #d8cebd;
-          background: #fbf8f2;
-          color: #362d22;
-          cursor: pointer;
-          transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-        }
-
-        .mk-pill:hover {
-          transform: translateY(-1px);
-          border-color: #b5893f;
-        }
-
-        .mk-pill.is-active {
-          background: #1d1914;
-          border-color: #1d1914;
-          color: #f6efe2;
-        }
-
-        .mk-pill-symbol {
-          font-size: 18px;
-          color: #b5893f;
-        }
-
-        .mk-pill-name {
-          font-size: 13px;
-          font-weight: 600;
-        }
-
-        .mk-pill-hindi {
-          font-size: 11px;
-          opacity: 0.72;
-        }
-
-        /* READING */
-        .mk-reading-section {
-          background: #f6f1e7;
-        }
-
-        .mk-reading-inner {
-          max-width: 960px;
-          margin: 0 auto;
-          padding: 64px 32px 96px;
-        }
-
-        .mk-reading-card {
-          background: #fcf9f3;
-          border: 1px solid #ded4c3;
-          border-radius: 20px;
-          padding: 40px 44px;
-          box-shadow: 0 12px 32px rgba(42, 30, 12, 0.04);
-        }
-
-        .mk-reading-header {
-          padding-bottom: 28px;
-          border-bottom: 1px solid #e2d8c7;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 24px;
-        }
-
-        .mk-reading-meta {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-          font-size: 11px;
-          letter-spacing: 0.14em;
-          text-transform: uppercase;
-          color: #7c7366;
-        }
-
-        .mk-meta-tag {
-          color: #966a24;
-          font-weight: 700;
-        }
-
-        .mk-sign-display {
-          display: flex;
-          align-items: center;
-          gap: 18px;
-        }
-
-        .mk-sign-icon {
-          width: 64px;
-          height: 64px;
-          border-radius: 16px;
-          border: 1px solid #d5c7b0;
-          background: #f4ede0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #966a24;
-          font-size: 34px;
-        }
-
-        .mk-sign-display h2 {
-          margin: 0;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: 40px;
-          line-height: 1.05;
-          font-weight: 500;
-        }
-
-        .mk-sign-display p {
-          margin: 4px 0 0;
-          font-size: 13px;
-          color: #7c7366;
-        }
-
-        .mk-reading-mark {
-          color: #b5893f;
           font-size: 22px;
         }
 
-        .mk-content {
-          padding-top: 32px;
-        }
-
-        .mk-content :global(h3) {
-          margin: 0 0 22px;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: clamp(26px, 3.6vw, 36px);
-          font-weight: 500;
-          line-height: 1.2;
-          color: #191612;
-        }
-
-        .mk-content :global(p) {
-          margin: 0 0 20px;
-          font-size: 17px;
-          line-height: 1.85;
-          color: #3d362d;
-        }
-
-        .mk-content :global(p.truth) {
-          margin-top: 32px;
-          padding: 24px 28px;
-          border-left: 3px solid #966a24;
-          border-radius: 0 12px 12px 0;
-          background: #f1eadc;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: 19px;
-          line-height: 1.65;
-          color: #211c16;
-        }
-
-        .mk-empty-reading {
-          padding: 36px 0 12px;
-          text-align: center;
-          color: #6f6659;
-        }
-
-        /* STATE */
-        .mk-state {
-          min-height: 320px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          text-align: center;
-        }
-
-        .mk-spinner {
-          width: 34px;
-          height: 34px;
-          border: 2px solid #d8cebd;
-          border-top-color: #966a24;
-          border-radius: 50%;
-          animation: mk-spin 0.8s linear infinite;
-        }
-
-        @keyframes mk-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        .mk-state p {
-          margin-top: 14px;
-          color: #6f6659;
-        }
-
-        .mk-state-icon {
-          color: #966a24;
-          font-size: 28px;
-        }
-
-        .mk-state h2 {
-          margin: 12px 0 0;
-          font-family: "Playfair Display", Georgia, serif;
-          font-size: 34px;
-          font-weight: 500;
-        }
-
-        /* FOOTER */
-        .mk-footer {
-          background: #171411;
-          color: #efe9dc;
-        }
-
-        .mk-footer-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 36px 32px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 24px;
-          flex-wrap: wrap;
-        }
-
-        .mk-footer-brand {
-          color: #c9a76a;
-          font-size: 12px;
+        .mk-h-sign h2 {
+          margin: 0;
+          font-size: 22px;
           font-weight: 700;
-          letter-spacing: 0.28em;
-          text-transform: uppercase;
+          color: #1f170e;
         }
 
-        .mk-footer p {
-          margin: 8px 0 0;
-          color: #8f8679;
+        .mk-h-sign span {
+          font-size: 12.5px;
+          color: #7c6a4d;
+        }
+
+        .mk-h-card-date {
           font-size: 12px;
-          line-height: 1.6;
+          color: #8a5a00;
+          font-weight: 600;
         }
 
-        .mk-footer-links {
-          display: flex;
-          gap: 20px;
+        .mk-h-body {
+          padding-top: 20px;
         }
 
-        .mk-footer-links a {
-          color: #d6cbb8;
-          font-size: 13px;
-          text-decoration: none;
+        .mk-h-body :global(h3) {
+          margin: 0 0 12px;
+          font-size: 19px;
+          font-weight: 700;
+          color: #1f170e;
         }
 
-        .mk-footer-links a:hover {
-          color: #d1b277;
+        .mk-h-body :global(p) {
+          margin: 0 0 14px;
+          font-size: 15.5px;
+          line-height: 1.75;
+          color: #3f3220;
         }
 
-        @media (max-width: 960px) {
-          .mk-pill-grid {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
+        .mk-h-body :global(p.truth) {
+          margin-top: 18px;
+          padding: 14px 16px;
+          border-radius: 12px;
+          background: #fbf2da;
+          border-left: 3px solid #b87d14;
+          color: #2b2011;
+          font-weight: 500;
         }
 
-        @media (max-width: 820px) {
-          .mk-hero-inner,
-          .mk-selector-inner,
-          .mk-reading-inner,
-          .mk-footer-inner {
-            padding-left: 20px;
-            padding-right: 20px;
+        .mk-h-msg {
+          margin: 0;
+          padding: 28px 12px;
+          text-align: center;
+          color: #7c6a4d;
+          font-size: 14px;
+        }
+
+        @media (max-width: 640px) {
+          .mk-h-card {
+            padding: 18px;
+            border-radius: 14px;
           }
 
-          .mk-brand-caption {
-            display: none;
-          }
-
-          .mk-hero-content {
-            grid-template-columns: 1fr;
-            min-height: auto;
-            gap: 32px;
-            padding: 28px 0;
-          }
-
-          .mk-hero-symbol {
-            width: 190px;
-            height: 190px;
-          }
-
-          .mk-orbit-one {
-            width: 145px;
-            height: 145px;
-          }
-
-          .mk-orbit-two {
-            width: 190px;
-            height: 190px;
-          }
-
-          .mk-center-glyph {
-            font-size: 40px;
-          }
-
-          .mk-selector-top {
-            grid-template-columns: 1fr;
-            gap: 20px;
-          }
-
-          .mk-pill-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-          }
-
-          .mk-reading-card {
-            padding: 24px 20px;
-            border-radius: 16px;
-          }
-
-          .mk-reading-header {
+          .mk-h-card-head {
             flex-direction: column;
             align-items: flex-start;
-          }
-
-          .mk-reading-mark {
-            display: none;
-          }
-
-          .mk-sign-display h2 {
-            font-size: 32px;
           }
         }
       `}</style>
