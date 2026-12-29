@@ -1497,8 +1497,8 @@ export default function Home() {
           )}
 
           <div className="headerTitleWrap">
-            <strong>{result ? "Kundli" : "MAUKSH Kundli"}</strong>
-            {result && <span className="subName">{result.name}</span>}
+            <strong>{result ? "Kundli" : "Kundli"}</strong>
+                                {result && <span className="subName">{result.name}</span>}
           </div>
 
           <button type="button" className="circleBtn" onClick={() => window.print()} aria-label="Download PDF" title="Download PDF">
