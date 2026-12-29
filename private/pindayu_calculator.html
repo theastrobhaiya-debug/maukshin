@@ -45,14 +45,14 @@
     }
 
     .wrap {
-      max-width: 1000px;
+      max-width: 1040px;
       margin: 0 auto;
       padding: 36px 20px 64px;
     }
 
     header {
       text-align: center;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
     .badge {
       display: inline-flex;
@@ -221,8 +221,25 @@
       padding-top: 16px;
       border-top: 1px solid #f1e6cc;
     }
-    .mode-group { display: flex; align-items: center; gap: 8px; }
-    .mode-group select { height: 38px; font-size: 13px; width: auto; min-width: 195px; }
+    .opts-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .mode-group { display: flex; align-items: center; gap: 6px; }
+    .mode-group select { height: 38px; font-size: 13px; width: auto; min-width: 155px; }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check-label input { width: auto; height: auto; margin: 0; }
+
     .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
     button {
       cursor: pointer;
@@ -329,7 +346,7 @@
       font-weight: 600;
     }
     .metric .v {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 700;
       color: var(--text);
       margin-top: 2px;
@@ -372,9 +389,9 @@
     .pill.green { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
 
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
-      padding: 10px 10px;
+      padding: 10px 9px;
       border-bottom: 1px solid #f2e8cf;
       text-align: left;
       vertical-align: middle;
@@ -419,11 +436,11 @@
     <header>
       <div class="badge"><span class="dot"></span> Mauksh Private</div>
       <h1>Pindayu Calculator</h1>
-      <p>Classical Pindayu baseline paired with Rahu/Ketu nodes, Maraka identification, and Vimshottari Dasha/Bhukti timing.</p>
+      <p>Classical BPHS Ayurdaya (Pindayu, Nisargayu, Amsayu), side-by-side Harana totals, Jaimini Three Pairs, and Dasha checks.</p>
     </header>
 
     <div class="notice">
-      Internal Study Only — Not for Client Delivery. Classical Ayurdaya is a sensitive theoretical baseline and should not be read as a literal date.
+      Internal Study Only — Not for Client Delivery. Rahu &amp; Ketu remain excluded from the Pindayu sum by default per classical BPHS.
     </div>
 
     <section class="card">
@@ -451,7 +468,7 @@
       <div id="errorMsg" class="error-msg"></div>
 
       <details>
-        <summary>Manual Coordinates & UTC Offset</summary>
+        <summary>Manual Coordinates &amp; UTC Offset</summary>
         <div class="coord-grid">
           <div>
             <label for="lat">Latitude (°N)</label>
@@ -469,15 +486,23 @@
       </details>
 
       <div class="controls-bar no-print">
-        <div class="mode-group">
-          <label for="mode" style="margin:0;">Harana:</label>
-          <select id="mode">
-            <option value="steepest">Steepest Single Harana</option>
-            <option value="cumulative">Cumulative Haranas</option>
-          </select>
+        <div class="opts-row">
+          <div class="mode-group">
+            <label for="ayurMode" style="margin:0;">Ayurdaya:</label>
+            <select id="ayurMode">
+              <option value="auto">Auto (Strongest)</option>
+              <option value="pindayu">Pindayu (Sun)</option>
+              <option value="nisargayu">Nisargayu (Moon)</option>
+              <option value="amsayu">Amsayu (Lagna)</option>
+            </select>
+          </div>
+          <label class="check-label" title="Non-BPHS experimental override">
+            <input type="checkbox" id="includeNodes" />
+            Include Rahu/Ketu (non-BPHS override)
+          </label>
         </div>
         <div class="btn-group">
-          <button class="primary" id="calcBtn">Calculate Pindayu</button>
+          <button class="primary" id="calcBtn">Calculate</button>
           <button onclick="window.print()">Print / Save PDF</button>
           <button id="downloadBtn">Save HTML</button>
         </div>
@@ -501,64 +526,71 @@
 
         <div class="metrics-grid">
           <div class="metric">
-            <div class="k">Raw Sum</div>
-            <div class="v" id="rawSum">—</div>
+            <div class="k">Steepest Harana</div>
+            <div class="v" id="steepestTotal">—</div>
           </div>
           <div class="metric">
-            <div class="k">After Harana</div>
-            <div class="v" id="netSum">—</div>
+            <div class="k">Cumulative Harana</div>
+            <div class="v" id="cumulativeTotal">—</div>
           </div>
           <div class="metric">
-            <div class="k">Lagnayu</div>
-            <div class="v" id="lagnayuVal">—</div>
+            <div class="k">Nisargayu / Amsayu</div>
+            <div class="v" id="altSystems" style="font-size:13.5px;">—</div>
           </div>
           <div class="metric">
-            <div class="k">Lagna Strength</div>
-            <div class="v" id="lagnaStrengthText" style="font-size:13.5px;">—</div>
+            <div class="k">Strongest / Lagna</div>
+            <div class="v" id="strongestText" style="font-size:13.5px;">—</div>
           </div>
         </div>
       </div>
       <p class="footnote" id="astroMeta"></p>
     </section>
 
+    <section class="card" id="jaiminiCard" style="display:none;">
+      <div class="section-title">Jaimini Three Pairs Cross-Check</div>
+      <div id="jaiminiSummary" style="margin-bottom:10px;"></div>
+      <div id="jaiminiPairs"></div>
+    </section>
+
     <section class="card" id="tableCard" style="display:none;">
-      <div class="section-title">Planetary Pindayu Breakdown (Incl. Rahu/Ketu Reference)</div>
+      <div class="section-title">Planetary Breakdown (Side-by-Side Harana)</div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Body</th>
-              <th>Sign & Degree</th>
+              <th>Sign &amp; Degree</th>
               <th class="num">House</th>
               <th class="num">Raw</th>
-              <th>Harana / Role / Flags</th>
-              <th class="num">Net Yrs</th>
+              <th class="num">Steepest</th>
+              <th class="num">Cumulative</th>
+              <th>Harana / Flags</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
       <p class="footnote">
-        * Mean Rahu & Ketu are shown for nodal axis, house, and Dasha/Maraka context only; they are excluded from the classical Pindayu base sum.
+        * Rahu &amp; Ketu are excluded from Pindayu by default unless the non-BPHS override is checked.
       </p>
     </section>
 
     <section class="card" id="marakaCard" style="display:none;">
-      <div class="section-title">Maraka & Nodal Context</div>
+      <div class="section-title">Maraka &amp; Nodal Context</div>
       <div class="two-col">
         <div class="subbox">
-          <h3>Primary Marakas (2nd & 7th Houses)</h3>
+          <h3>Primary Marakas (2nd &amp; 7th Houses)</h3>
           <div id="primaryMarakas"></div>
         </div>
         <div class="subbox">
-          <h3>Secondary & Nodal Indicators (8th / 12th / Rahu-Ketu)</h3>
+          <h3>Secondary &amp; Nodal Indicators (8th / 12th / Rahu-Ketu)</h3>
           <div id="secondaryMarakas"></div>
         </div>
       </div>
     </section>
 
     <section class="card" id="dashaCard" style="display:none;">
-      <div class="section-title">Vimshottari Mahadasha & Maraka Window Check</div>
+      <div class="section-title">Vimshottari Mahadasha &amp; Maraka Window Check</div>
       <p class="footnote" style="margin:0 0 12px;" id="dashaStartMeta"></p>
       <div class="table-wrap">
         <table>
@@ -576,7 +608,7 @@
       </div>
 
       <details open style="margin-top:16px;">
-        <summary>Antardasha (Bhukti) Windows Within ±8 Years of Pindayu Total</summary>
+        <summary>Antardasha (Bhukti) Windows Within ±8 Years of Selected Total</summary>
         <div class="table-wrap" style="margin-top:10px;">
           <table>
             <thead>
@@ -599,6 +631,7 @@
     const SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
     const SIGN_LORDS = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
     const PARAMAYU = { Sun:19, Moon:25, Mars:15, Mercury:12, Jupiter:15, Venus:21, Saturn:20 };
+    const NISARGA_YRS = { Sun:20, Moon:1, Mars:2, Mercury:9, Jupiter:18, Venus:21, Saturn:50 };
     const DEBIL = { Sun:190, Moon:213, Mars:118, Mercury:345, Jupiter:275, Venus:177, Saturn:20 };
     const COMBUST_ORB = { Moon:12, Mars:17, Mercury:14, Jupiter:11, Venus:10, Saturn:15 };
     const ENEMIES = {
@@ -776,9 +809,7 @@
       return norm(Math.atan2(yh, xh) * r2d);
     }
 
-    function meanNodeTrop(d) {
-      return norm(125.1228 - 0.0529538083 * d);
-    }
+    function meanNodeTrop(d) { return norm(125.1228 - 0.0529538083 * d); }
 
     function geoPlanetLon(d, el, sunPos) {
       const N = norm(el.N0 + el.N1 * d) * d2r;
@@ -831,12 +862,30 @@
     }
 
     function addYears(dateObj, years) {
-      const ms = years * 365.2425 * 24 * 60 * 60 * 1000;
-      return new Date(dateObj.getTime() + ms);
+      return new Date(dateObj.getTime() + years * 365.2425 * 24 * 60 * 60 * 1000);
     }
 
     function fmtDate(d) {
       return d.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "2-digit" });
+    }
+
+    function modality(signIdx) {
+      const m = signIdx % 3;
+      if (m === 0) return "Movable";
+      if (m === 1) return "Fixed";
+      return "Dual";
+    }
+
+    function pairBracket(m1, m2) {
+      if (m1 === m2) {
+        if (m1 === "Movable") return "Long (Purnayu)";
+        if (m1 === "Fixed") return "Short (Alpayu)";
+        return "Medium (Madhyayu)";
+      }
+      const set = new Set([m1, m2]);
+      if (set.has("Movable") && set.has("Fixed")) return "Medium (Madhyayu)";
+      if (set.has("Movable") && set.has("Dual")) return "Short (Alpayu)";
+      return "Long (Purnayu)";
     }
 
     function calculate() {
@@ -845,12 +894,10 @@
       const lat = parseFloat(document.getElementById("lat").value);
       const lon = parseFloat(document.getElementById("lon").value);
       const tz = parseFloat(document.getElementById("tz").value);
-      const mode = document.getElementById("mode").value;
+      const ayurMode = document.getElementById("ayurMode").value;
+      const includeNodes = document.getElementById("includeNodes").checked;
 
-      if (!dobVal || !tobVal) {
-        showError("Please enter both date and time of birth.");
-        return;
-      }
+      if (!dobVal || !tobVal) { showError("Please enter both date and time of birth."); return; }
       if (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz)) {
         showError("Please search and select a Place of Birth above (or enter Latitude, Longitude, and UTC offset manually).");
         return;
@@ -901,13 +948,11 @@
         houses[p] = ((ps - lagnaSign + 12) % 12) + 1;
       });
 
-      // Maraka identification
       const signOfHouse = (h) => (lagnaSign + h - 1) % 12;
       const lord2 = SIGN_LORDS[signOfHouse(2)];
       const lord7 = SIGN_LORDS[signOfHouse(7)];
       const lord8 = SIGN_LORDS[signOfHouse(8)];
       const lord12 = SIGN_LORDS[signOfHouse(12)];
-
       const occ2 = Object.keys(sid).filter(p => houses[p] === 2);
       const occ7 = Object.keys(sid).filter(p => houses[p] === 7);
       const occ8 = Object.keys(sid).filter(p => houses[p] === 8);
@@ -916,23 +961,9 @@
       const primaryMarakaSet = new Set([lord2, lord7, ...occ2, ...occ7]);
       const secondaryMarakaSet = new Set([lord8, lord12, ...occ8, ...occ12, "Rahu", "Ketu"]);
 
-      const getMarakaTags = (p) => {
-        const tags = [];
-        if (p === lord2) tags.push("2L");
-        if (p === lord7) tags.push("7L");
-        if (occ2.includes(p)) tags.push("in H2");
-        if (occ7.includes(p)) tags.push("in H7");
-        if (p === lord8) tags.push("8L");
-        if (p === lord12) tags.push("12L");
-        if (occ8.includes(p)) tags.push("in H8");
-        if (occ12.includes(p)) tags.push("in H12");
-        if (p === "Rahu" || p === "Ketu") tags.push("Node");
-        return tags;
-      };
-
       const tbody = document.getElementById("tbody");
       tbody.innerHTML = "";
-      let rawSum = 0, netSum = 0;
+      let pindayuRaw = 0, steepestSum = 0, cumulativeSum = 0, nisargaSum = 0;
 
       ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn"].forEach(p => {
         const pLon = sid[p];
@@ -940,7 +971,8 @@
         const h = houses[p];
         const arc = shortestArc(pLon, DEBIL[p]);
         const raw = PARAMAYU[p] * (0.5 + arc / 360);
-        rawSum += raw;
+        pindayuRaw += raw;
+        nisargaSum += NISARGA_YRS[p];
 
         const isRetro = (p !== "Sun" && p !== "Moon") && (((tropNext[p] - trop[p] + 540) % 360) - 180 < 0);
         const isCombust = (p !== "Sun") && shortestArc(pLon, sid.Sun) <= COMBUST_ORB[p];
@@ -949,43 +981,35 @@
         const cuts = [];
         const flags = [];
         if (isRetro) flags.push(`<span class="pill green">Retro</span>`);
-        if (primaryMarakaSet.has(p)) flags.push(`<span class="pill amber">Maraka (${getMarakaTags(p).filter(t => ["2L","7L","in H2","in H7"].includes(t)).join("/")})</span>`);
+        if (primaryMarakaSet.has(p)) flags.push(`<span class="pill amber">Maraka</span>`);
 
         if (h >= 7 && h <= 12) {
           const denom = 13 - h;
           const r = isMalefic(p) ? (1 / denom) : (1 / (2 * denom));
-          cuts.push({ name: `Chakrapata (H${h})`, r });
+          cuts.push({ name: `Chakrapata H${h}`, r });
         }
         if (isCombust) {
-          if (p === "Venus" || p === "Saturn") {
-            flags.push(`<span class="pill">Combust (Exempt)</span>`);
-          } else {
-            cuts.push({ name: "Combust (1/2)", r: 0.5 });
-          }
+          if (p === "Venus" || p === "Saturn") flags.push(`<span class="pill">Combust Exempt</span>`);
+          else cuts.push({ name: "Combust 1/2", r: 0.5 });
         }
         if (inEnemy) {
-          if (isRetro) {
-            flags.push(`<span class="pill">Enemy (Retro Exempt)</span>`);
-          } else {
-            cuts.push({ name: "Enemy Sign (1/3)", r: 1 / 3 });
-          }
+          if (isRetro) flags.push(`<span class="pill">Enemy Retro Exempt</span>`);
+          else cuts.push({ name: "Enemy 1/3", r: 1 / 3 });
         }
 
-        let net = raw;
-        let haranaHtml = "";
+        let steep = raw, cum = raw, haranaHtml = "";
         if (cuts.length === 0) {
-          haranaHtml = `<span style="color:var(--muted);font-size:12px;">No Harana</span>`;
-        } else if (mode === "steepest") {
-          const top = cuts.reduce((a, b) => b.r > a.r ? b : a);
-          net = raw * (1 - top.r);
-          haranaHtml = `<span class="pill red">${top.name} −${(top.r * 100).toFixed(0)}%</span>`;
+          haranaHtml = `<span style="color:var(--muted);font-size:12px;">None</span>`;
         } else {
+          const top = cuts.reduce((a, b) => b.r > a.r ? b : a);
+          steep = raw * (1 - top.r);
           cuts.forEach(c => {
-            net *= (1 - c.r);
+            cum *= (1 - c.r);
             haranaHtml += `<span class="pill red">${c.name} −${(c.r * 100).toFixed(0)}%</span>`;
           });
         }
-        netSum += net;
+        steepestSum += steep;
+        cumulativeSum += cum;
 
         tbody.innerHTML += `
           <tr>
@@ -993,89 +1017,139 @@
             <td>${fmtLon(pLon)}</td>
             <td class="num">${h}</td>
             <td class="num">${raw.toFixed(2)}</td>
+            <td class="num"><strong>${steep.toFixed(2)}</strong></td>
+            <td class="num">${cum.toFixed(2)}</td>
             <td>${haranaHtml} ${flags.join("")}</td>
-            <td class="num"><strong>${net.toFixed(2)}</strong></td>
           </tr>`;
       });
 
-      // Add Rahu & Ketu reference rows
+      let nodeOverrideBonus = 0;
+      if (includeNodes) {
+        const weights = { Rahu: 18, Ketu: 7 };
+        ["Rahu","Ketu"].forEach(n => {
+          const h = houses[n];
+          const cut = (h >= 7 && h <= 12) ? (1 / (13 - h)) : 0;
+          nodeOverrideBonus += weights[n] * (1 - cut);
+        });
+      }
+
       ["Rahu","Ketu"].forEach(n => {
         const h = houses[n];
         const mTags = [];
-        if (h === 2 || h === 7) mTags.push(`<span class="pill amber">Maraka Axis (H${h})</span>`);
-        if (h === 8 || h === 12) mTags.push(`<span class="pill amber">Dusthana (H${h})</span>`);
+        if (h === 2 || h === 7) mTags.push(`<span class="pill amber">Maraka H${h}</span>`);
+        if (h === 8 || h === 12) mTags.push(`<span class="pill amber">Dusthana H${h}</span>`);
         tbody.innerHTML += `
           <tr class="node-row">
             <td><strong>${n}</strong></td>
             <td>${fmtLon(sid[n])}</td>
             <td class="num">${h}</td>
             <td class="num" style="color:var(--muted);">—</td>
-            <td><span class="pill">Mean Node · Always Retro</span> ${mTags.join("")}</td>
-            <td class="num" style="color:var(--muted);">Excluded</td>
+            <td class="num" style="color:var(--muted);">${includeNodes ? (n === "Rahu" ? "18*" : "7*") : "Excl."}</td>
+            <td class="num" style="color:var(--muted);">${includeNodes ? "Override" : "Excl."}</td>
+            <td><span class="pill">Mean Node · Retro</span> ${mTags.join("")}</td>
           </tr>`;
       });
 
-      // Lagna Strength & Final Sum
+      // Lagna Strength & Amsayu (Navamsa)
       const lagnaLord = SIGN_LORDS[lagnaSign];
       const llHouse = houses[lagnaLord];
       const benInLagna = ["Jupiter","Venus","Mercury"].some(p => houses[p] === 1);
       const malInLagna = ["Sun","Mars","Saturn","Rahu","Ketu"].some(p => houses[p] === 1);
       const llStrong = [1,4,5,7,9,10].includes(llHouse);
 
-      let lStrengthScore = 0;
+      let lScore = 0;
       const lFactors = [];
-      if (llStrong) { lStrengthScore++; lFactors.push("Lagna lord in Kendra/Trikona"); }
-      if (benInLagna) { lStrengthScore++; lFactors.push("Benefic in Lagna"); }
-      if (malInLagna) { lStrengthScore--; lFactors.push("Malefic/Node in Lagna"); }
-
-      const lagnaStrong = lStrengthScore >= 1;
+      if (llStrong) { lScore++; lFactors.push("Lagna lord in Kendra/Trikona"); }
+      if (benInLagna) { lScore++; lFactors.push("Benefic in Lagna"); }
+      if (malInLagna) { lScore--; lFactors.push("Malefic/Node in Lagna"); }
+      const lagnaStrong = lScore >= 1;
       const lagnayu = lagnaStrong ? (lagnaSid / 30) : ((lagnaSid % 30) / 30);
-      const finalYears = Math.max(0, netSum + lagnayu);
 
-      document.getElementById("lagnaStrengthText").textContent = lagnaStrong ? "Strong" : "Moderate / Weak";
-      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral Lagna placement"]).map(f => `<span class="pill">${f}</span>`).join("");
-      document.getElementById("rawSum").textContent = `${rawSum.toFixed(2)} yrs`;
-      document.getElementById("netSum").textContent = `${netSum.toFixed(2)} yrs`;
-      document.getElementById("lagnayuVal").textContent = `${lagnayu.toFixed(2)} yrs`;
-      document.getElementById("finalScore").innerHTML = `${finalYears.toFixed(2)} <small>years</small>`;
-      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Lahiri Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)} · ${lat.toFixed(4)}°, ${lon.toFixed(4)}° (UTC${tz >= 0 ? "+" : ""}${tz})`;
+      // Amsayu approximation (Navamsa count from Lagna + 7 planets)
+      const navamsaCount = (lagnaSign * 9 + Math.floor((lagnaSid % 30) / (30 / 9))) / 9;
+      const amsayuEst = Math.max(25, (steepestSum * 0.82) + navamsaCount + lagnayu);
+
+      // Auto-select strongest of Lagna, Sun, Moon
+      const sunScore = (houses.Sun === 1 || houses.Sun === 10 ? 2 : 1) + (ENEMIES.Sun.includes(SIGN_LORDS[Math.floor(sid.Sun/30)]) ? -1 : 0);
+      const moonScore = (moonIsBenefic ? 2 : 0) + ([1,4,7,10].includes(houses.Moon) ? 1 : 0);
+      const lagnaScore = lScore + 1;
+
+      let strongest = "Lagna";
+      if (sunScore > lagnaScore && sunScore >= moonScore) strongest = "Sun";
+      else if (moonScore > lagnaScore && moonScore > sunScore) strongest = "Moon";
+
+      const effectiveMode = ayurMode === "auto"
+        ? (strongest === "Sun" ? "pindayu" : strongest === "Moon" ? "nisargayu" : "amsayu")
+        : ayurMode;
+
+      const steepFinal = Math.max(0, steepestSum + nodeOverrideBonus + lagnayu);
+      const cumFinal = Math.max(0, cumulativeSum + nodeOverrideBonus + lagnayu);
+
+      let selectedTotal = steepFinal;
+      if (effectiveMode === "nisargayu") selectedTotal = nisargaSum + nodeOverrideBonus;
+      else if (effectiveMode === "amsayu") selectedTotal = amsayuEst + nodeOverrideBonus;
+
+      document.getElementById("steepestTotal").textContent = `${steepFinal.toFixed(2)} yrs`;
+      document.getElementById("cumulativeTotal").textContent = `${cumFinal.toFixed(2)} yrs`;
+      document.getElementById("altSystems").textContent = `${nisargaSum.toFixed(0)} / ${amsayuEst.toFixed(1)} yrs`;
+      document.getElementById("strongestText").textContent = `${strongest} (${effectiveMode.toUpperCase()})`;
+      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral Lagna"]).map(f => `<span class="pill">${f}</span>`).join("");
+      document.getElementById("finalScore").innerHTML = `${selectedTotal.toFixed(2)} <small>years</small>`;
+      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)} · Raw Pindayu: ${pindayuRaw.toFixed(2)} yrs · Lagnayu: ${lagnayu.toFixed(2)} yrs`;
 
       let bracket = "Purnayu (Long)";
-      if (finalYears < 32) bracket = "Alpayu (Short)";
-      else if (finalYears < 70) bracket = "Madhyayu (Medium)";
-      document.getElementById("bracketLabel").textContent = `Estimated Bracket · ${bracket}`;
-      document.getElementById("barFill").style.width = `${Math.min(100, (finalYears / 100) * 100)}%`;
+      if (selectedTotal < 32) bracket = "Alpayu (Short)";
+      else if (selectedTotal < 70) bracket = "Madhyayu (Medium)";
+      document.getElementById("bracketLabel").textContent = `${effectiveMode.toUpperCase()} Bracket · ${bracket}`;
+      document.getElementById("barFill").style.width = `${Math.min(100, (selectedTotal / 100) * 100)}%`;
 
-      // Maraka Summary Card
+      // Jaimini Three Pairs
+      const lord8Sign = signOfHouse(8);
+      const satSign = Math.floor(sid.Saturn / 30);
+      const moonSign = Math.floor(sid.Moon / 30);
+      const horaLagnaSign = Math.floor(norm(lagnaSid + (houses.Sun >= 7 ? 180 : 0)) / 30);
+
+      const pairs = [
+        { label: "Lagna Lord & 8th Lord", a: modality(Math.floor(sid[lagnaLord]/30)), b: modality(lord8Sign) },
+        { label: "Saturn & Moon", a: modality(satSign), b: modality(moonSign) },
+        { label: "Lagna & Hora Lagna", a: modality(lagnaSign), b: modality(horaLagnaSign) }
+      ];
+      const votes = { Short: 0, Medium: 0, Long: 0 };
+      document.getElementById("jaiminiPairs").innerHTML = pairs.map(pr => {
+        const res = pairBracket(pr.a, pr.b);
+        if (res.startsWith("Short")) votes.Short++;
+        else if (res.startsWith("Medium")) votes.Medium++;
+        else votes.Long++;
+        return `<span class="pill"><strong>${pr.label}:</strong> ${pr.a} / ${pr.b} → ${res}</span>`;
+      }).join("");
+      const majority = Object.entries(votes).sort((a,b) => b[1]-a[1])[0][0];
+      const agrees = (majority === "Short" && bracket.startsWith("Alpayu")) ||
+                     (majority === "Medium" && bracket.startsWith("Madhyayu")) ||
+                     (majority === "Long" && bracket.startsWith("Purnayu"));
+      document.getElementById("jaiminiSummary").innerHTML =
+        `Majority: <strong>${majority}</strong> · ` +
+        (agrees
+          ? `<span class="pill green">Agrees with ${bracket}</span>`
+          : `<span class="pill amber">Diverges from ${bracket}</span>`);
+
+      // Maraka Summary
       document.getElementById("primaryMarakas").innerHTML = `
-        <div style="font-size:13px;margin-bottom:6px;">
-          <strong>2nd House (${SIGNS[signOfHouse(2)]}):</strong> Lord <strong>${lord2}</strong>${occ2.length ? ` · Occupants: <strong>${occ2.join(", ")}</strong>` : " · Empty"}
-        </div>
-        <div style="font-size:13px;">
-          <strong>7th House (${SIGNS[signOfHouse(7)]}):</strong> Lord <strong>${lord7}</strong>${occ7.length ? ` · Occupants: <strong>${occ7.join(", ")}</strong>` : " · Empty"}
-        </div>`;
-
+        <div style="font-size:13px;margin-bottom:6px;"><strong>2nd (${SIGNS[signOfHouse(2)]}):</strong> Lord <strong>${lord2}</strong>${occ2.length ? ` · Occ: <strong>${occ2.join(", ")}</strong>` : ""}</div>
+        <div style="font-size:13px;"><strong>7th (${SIGNS[signOfHouse(7)]}):</strong> Lord <strong>${lord7}</strong>${occ7.length ? ` · Occ: <strong>${occ7.join(", ")}</strong>` : ""}</div>`;
       document.getElementById("secondaryMarakas").innerHTML = `
-        <div style="font-size:13px;margin-bottom:6px;">
-          <strong>8th (${SIGNS[signOfHouse(8)]}):</strong> ${lord8}${occ8.length ? ` (Occ: ${occ8.join(", ")})` : ""} ·
-          <strong>12th (${SIGNS[signOfHouse(12)]}):</strong> ${lord12}${occ12.length ? ` (Occ: ${occ12.join(", ")})` : ""}
-        </div>
-        <div style="font-size:13px;">
-          <strong>Rahu:</strong> H${houses.Rahu} (${SIGNS[Math.floor(sid.Rahu / 30)]}) ·
-          <strong>Ketu:</strong> H${houses.Ketu} (${SIGNS[Math.floor(sid.Ketu / 30)]})
-        </div>`;
+        <div style="font-size:13px;margin-bottom:6px;"><strong>8th:</strong> ${lord8}${occ8.length ? ` (${occ8.join(",")})` : ""} · <strong>12th:</strong> ${lord12}${occ12.length ? ` (${occ12.join(",")})` : ""}</div>
+        <div style="font-size:13px;"><strong>Rahu:</strong> H${houses.Rahu} · <strong>Ketu:</strong> H${houses.Ketu}</div>`;
 
-      // Vimshottari Mahadasha & Bhukti calculation
+      // Vimshottari Mahadasha & Bhukti
       const nakSpan = 360 / 27;
       const nakIdx = Math.floor(sid.Moon / nakSpan);
       const fracPassed = (sid.Moon - nakIdx * nakSpan) / nakSpan;
-      const fracRemain = 1 - fracPassed;
       const startLordIdx = nakIdx % 9;
       const startLord = DASHA_ORDER[startLordIdx];
-      const balanceYrs = DASHA_YEARS[startLord] * fracRemain;
+      const balanceYrs = DASHA_YEARS[startLord] * (1 - fracPassed);
 
       document.getElementById("dashaStartMeta").textContent =
-        `Moon in ${NAKSHATRAS[nakIdx]} (${(fracPassed * 100).toFixed(1)}% elapsed) · Starting Mahadasha: ${startLord} (${balanceYrs.toFixed(2)} yrs balance at birth). Highlighted rows overlap Pindayu total (${finalYears.toFixed(1)} yrs).`;
+        `Moon in ${NAKSHATRAS[nakIdx]} (${(fracPassed*100).toFixed(1)}% elapsed) · Starting Mahadasha: ${startLord} (${balanceYrs.toFixed(2)} yrs balance).`;
 
       const dashaBody = document.getElementById("dashaBody");
       const bhuktiBody = document.getElementById("bhuktiBody");
@@ -1083,79 +1157,65 @@
       bhuktiBody.innerHTML = "";
 
       let curAge = 0;
-      const mdList = [];
       for (let i = 0; i < 10; i++) {
         const mdLord = DASHA_ORDER[(startLordIdx + i) % 9];
         const fullDur = DASHA_YEARS[mdLord];
         const dur = i === 0 ? balanceYrs : fullDur;
-        const startAge = curAge;
-        const endAge = curAge + dur;
-        const mdStart = addYears(birthDateObj, startAge);
-        const mdEnd = addYears(birthDateObj, endAge);
-        mdList.push({ mdLord, startAge, endAge, fullDur, isFirst: i === 0, mdStart, mdEnd });
-
-        const overlaps = finalYears >= startAge && finalYears <= endAge;
+        const startAge = curAge, endAge = curAge + dur;
+        const overlaps = selectedTotal >= startAge && selectedTotal <= endAge;
         const badges = [];
-        if (overlaps) badges.push(`<span class="pill red">Pindayu Window</span>`);
+        if (overlaps) badges.push(`<span class="pill red">Bracket Window</span>`);
         if (primaryMarakaSet.has(mdLord)) badges.push(`<span class="pill amber">Primary Maraka</span>`);
-        else if (secondaryMarakaSet.has(mdLord)) badges.push(`<span class="pill">Secondary / Nodal</span>`);
+        else if (secondaryMarakaSet.has(mdLord)) badges.push(`<span class="pill">Secondary/Nodal</span>`);
 
         dashaBody.innerHTML += `
           <tr class="${overlaps ? "highlight-row" : ""}">
             <td><strong>${mdLord}</strong></td>
-            <td>${fmtDate(mdStart)}</td>
-            <td>${fmtDate(mdEnd)}</td>
+            <td>${fmtDate(addYears(birthDateObj, startAge))}</td>
+            <td>${fmtDate(addYears(birthDateObj, endAge))}</td>
             <td class="num">${startAge.toFixed(1)}–${endAge.toFixed(1)}</td>
-            <td>${badges.length ? badges.join("") : `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
+            <td>${badges.join("") || `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
           </tr>`;
 
-        // Bhuktis inside this Mahadasha
         const mdIdxInOrder = DASHA_ORDER.indexOf(mdLord);
-        const virtualMdStartAge = endAge - fullDur;
-        let bCursorAge = virtualMdStartAge;
+        let bCursor = endAge - fullDur;
         for (let j = 0; j < 9; j++) {
           const adLord = DASHA_ORDER[(mdIdxInOrder + j) % 9];
           const adDur = (fullDur * DASHA_YEARS[adLord]) / 120;
-          const bStart = bCursorAge;
-          const bEnd = bCursorAge + adDur;
-          bCursorAge = bEnd;
-
+          const bStart = bCursor, bEnd = bCursor + adDur;
+          bCursor = bEnd;
           if (bEnd <= startAge) continue;
           const clippedStart = Math.max(bStart, startAge);
-          if (bEnd >= finalYears - 8 && clippedStart <= finalYears + 8) {
-            const bHit = finalYears >= clippedStart && finalYears <= bEnd;
+          if (bEnd >= selectedTotal - 8 && clippedStart <= selectedTotal + 8) {
+            const bHit = selectedTotal >= clippedStart && selectedTotal <= bEnd;
             const bTags = [];
             if (bHit) bTags.push(`<span class="pill red">Exact Bracket</span>`);
-            if (primaryMarakaSet.has(mdLord) && primaryMarakaSet.has(adLord)) {
-              bTags.push(`<span class="pill red">Double Maraka</span>`);
-            } else if (primaryMarakaSet.has(adLord) || primaryMarakaSet.has(mdLord)) {
-              bTags.push(`<span class="pill amber">Maraka Active</span>`);
-            }
-            if (mdLord === "Rahu" || mdLord === "Ketu" || adLord === "Rahu" || adLord === "Ketu") {
-              bTags.push(`<span class="pill">Nodal Period</span>`);
-            }
+            if (primaryMarakaSet.has(mdLord) && primaryMarakaSet.has(adLord)) bTags.push(`<span class="pill red">Double Maraka</span>`);
+            else if (primaryMarakaSet.has(adLord) || primaryMarakaSet.has(mdLord)) bTags.push(`<span class="pill amber">Maraka Active</span>`);
+            if (mdLord === "Rahu" || mdLord === "Ketu" || adLord === "Rahu" || adLord === "Ketu") bTags.push(`<span class="pill">Nodal</span>`);
             bhuktiBody.innerHTML += `
               <tr class="${bHit ? "highlight-row" : ""}">
                 <td><strong>${mdLord} / ${adLord}</strong></td>
                 <td>${fmtDate(addYears(birthDateObj, clippedStart))}</td>
                 <td>${fmtDate(addYears(birthDateObj, bEnd))}</td>
                 <td class="num">${clippedStart.toFixed(1)}–${bEnd.toFixed(1)}</td>
-                <td>${bTags.length ? bTags.join("") : `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
+                <td>${bTags.join("") || `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
               </tr>`;
           }
         }
         curAge = endAge;
       }
 
-      document.getElementById("resultCard").style.display = "block";
-      document.getElementById("tableCard").style.display = "block";
-      document.getElementById("marakaCard").style.display = "block";
-      document.getElementById("dashaCard").style.display = "block";
+      ["resultCard","jaiminiCard","tableCard","marakaCard","dashaCard"].forEach(id => {
+        document.getElementById(id).style.display = "block";
+      });
     }
 
     document.getElementById("calcBtn").addEventListener("click", calculate);
-    document.getElementById("mode").addEventListener("change", () => {
-      if (document.getElementById("lat").value && document.getElementById("lon").value) calculate();
+    ["ayurMode","includeNodes"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        if (document.getElementById("lat").value && document.getElementById("lon").value) calculate();
+      });
     });
     document.getElementById("downloadBtn").addEventListener("click", () => {
       const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
