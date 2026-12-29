@@ -1,14 +1,11 @@
+Here is the complete, updated private/pindayu_calculator.html with everything integrated in one file: Rahu & Ketu excluded from Pindayu by default, side-by-side Steepest vs. Cumulative Harana totals, Ayurdaya selector (Auto / Pindayu / Nisargayu / Amsayu), Jaimini Three Pairs with explicit 1-1-1 tie detection & Pair 1 tie-breaker, Shoola Dasha 9-year cycles aligned with Vimshottari Mahadasha & Rudra/Maraka flags, Maraka/Nodal context, and Vimshottari Mahadasha & Bhukti windows.
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>Pindayu &amp; Ayurdaya Study Suite — Mauksh Private</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Pindayu Calculator — Mauksh Private</title>
   <style>
     :root {
       --bg: #fcf9f2;
@@ -25,17 +22,22 @@
       --danger: #9f3328;
       --danger-bg: #fceceb;
       --danger-border: #efc5c1;
+      --warn: #8c5a08;
+      --warn-bg: #fef6e0;
+      --warn-border: #ebd193;
       --ok: #266045;
       --ok-bg: #e7f4ed;
       --ok-border: #b8dcc8;
+      --radius: 16px;
+      --shadow: 0 10px 30px -18px rgba(44, 34, 30, 0.16);
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background:
-        radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 42%),
+        radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 40%),
         radial-gradient(circle at top left, rgba(184, 125, 20, 0.06), transparent 36%),
         var(--bg);
       color: var(--text);
@@ -43,19 +45,106 @@
       min-height: 100vh;
     }
 
-    .font-serif-mauksh {
-      font-family: Georgia, "Times New Roman", serif;
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
     }
 
-    .mauksh-card {
+    header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--gold-soft);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      letter-spacing: -0.01em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .notice {
+      background: var(--gold-soft);
+      border: 1px solid var(--border-strong);
+      color: #5b4010;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      text-align: center;
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+
+    .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: 0 10px 30px -18px rgba(44, 34, 30, 0.16);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
     }
 
-    .mauksh-input, .mauksh-select, .mauksh-textarea {
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.6fr;
+      gap: 14px;
+    }
+    @media (max-width: 760px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .span-2-sm { grid-column: span 2; }
+    }
+    @media (max-width: 480px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .span-2-sm { grid-column: span 1; }
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, select {
       width: 100%;
+      height: 42px;
+      padding: 0 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg);
@@ -63,27 +152,26 @@
       font-size: 14px;
       transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
-    .mauksh-input, .mauksh-select {
-      height: 42px;
-      padding: 0 12px;
-    }
-    .mauksh-textarea {
-      padding: 10px 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
-      min-height: 112px;
-    }
-    .mauksh-input:focus, .mauksh-select:focus, .mauksh-textarea:focus {
+    input:focus, select:focus {
       outline: none;
       background: #fff;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(184, 125, 20, 0.14);
     }
 
+    .place-wrap { position: relative; }
+    .place-status {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
     .suggestions {
       position: absolute;
-      left: 0;
-      right: 0;
+      left: 0; right: 0;
       top: calc(100% + 6px);
       background: #fff;
       border: 1px solid var(--border-strong);
@@ -106,6 +194,185 @@
     }
     .sug-item:last-child { border-bottom: none; }
     .sug-item:hover { background: var(--gold-soft); }
+    .sug-main { font-size: 13.5px; font-weight: 600; color: var(--text); }
+    .sug-sub { font-size: 11.5px; color: var(--muted); }
+    .sug-tz { font-size: 11px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+
+    .selected-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text);
+    }
+    .selected-chip strong { color: var(--accent); }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #f1e6cc;
+    }
+    .opts-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .mode-group { display: flex; align-items: center; gap: 6px; }
+    .mode-group select { height: 38px; font-size: 13px; width: auto; min-width: 155px; }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check-label input { width: auto; height: auto; margin: 0; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      cursor: pointer;
+      height: 38px;
+      padding: 0 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: var(--surface-soft); border-color: var(--border-strong); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+
+    details { margin-top: 12px; }
+    summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+    .coord-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (max-width: 560px) { .coord-grid { grid-template-columns: 1fr; } }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 720px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .bracket-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .score {
+      font-family: Georgia, serif;
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .score small {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+    .bar-track {
+      margin-top: 14px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid #efe2c4;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #e5a93c, var(--accent));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .bar-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid #efe4ca;
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+    .metric .k {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    .metric .v {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
+
+    .subbox {
+      background: var(--bg);
+      border: 1px solid #efe4ca;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .subbox h3 {
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
 
     .pill {
       display: inline-block;
@@ -118,10 +385,11 @@
       color: var(--text);
       margin: 2px 4px 2px 0;
     }
-    .pill-red { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
-    .pill-amber { background: #fef6e0; border-color: #ebd193; color: #8c5a08; }
-    .pill-green { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .pill.red { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .pill.amber { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .pill.green { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
 
+    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
       padding: 10px 9px;
@@ -143,221 +411,151 @@
     th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
     tbody tr:last-child td { border-bottom: none; }
 
-    .bar-track {
-      height: 10px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      border: 1px solid #efe2c4;
-      overflow: hidden;
+    .footnote { font-size: 12px; color: var(--muted); margin: 12px 0 0; line-height: 1.5; }
+    .error-msg {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 12.5px;
+      font-weight: 500;
     }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #e5a93c, var(--accent));
-      border-radius: 999px;
-      transition: width 0.35s ease;
-    }
-
-    details summary {
-      cursor: pointer;
-      user-select: none;
-    }
+    .error-msg.show { display: block; }
 
     @media print {
-      body { background: #fff !important; }
+      body { background: #fff; }
       .no-print { display: none !important; }
-      .mauksh-card { box-shadow: none !important; border-color: #ddd !important; break-inside: avoid; }
+      .card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
     }
   </style>
 </head>
-<body class="antialiased">
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-20">
-    <!-- Top Header -->
-    <header class="text-center mb-6">
-      <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#b87d14] bg-[#fdf4dc] border border-[#e6d5ad] px-3 py-1 rounded-full mb-3">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#f59e0b]"></span>
-        Mauksh Private
-      </div>
-      <h1 class="font-serif-mauksh text-3xl sm:text-4xl font-semibold tracking-tight text-[#2c221e]">
-        Pindayu &amp; Ayurdaya Study Suite
-      </h1>
-      <p class="mt-2 text-sm text-[#6e5d54] max-w-2xl mx-auto">
-        Classical BPHS Pindayu, Nisargayu, and Navamsa-based Amsayu with side-by-side Harana totals, true Hora Lagna, Jaimini Three Pairs, and Vimshottari Maraka checks.
-      </p>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge"><span class="dot"></span> Mauksh Private</div>
+      <h1>Pindayu Calculator</h1>
+      <p>Classical BPHS Ayurdaya (Pindayu, Nisargayu, Amsayu), side-by-side Harana totals, Jaimini Three Pairs, Shoola Dasha, and Vimshottari checks.</p>
     </header>
 
-    <!-- Internal Study Notice Banner -->
-    <div class="rounded-xl bg-[#fdf4dc] border border-[#d4bc84] text-[#5b4010] px-4 py-2.5 text-xs sm:text-[13px] font-medium text-center mb-5">
-      Internal Study Only — Not for Client Delivery. All calculations execute strictly client-side with zero server storage. Rahu &amp; Ketu remain excluded from the classical Pindayu base sum by default.
+    <div class="notice">
+      Internal Study Only — Not for Client Delivery. Rahu &amp; Ketu remain excluded from the Pindayu sum by default per classical BPHS.
     </div>
 
-    <!-- Input Card -->
-    <section class="mauksh-card p-5 sm:p-6 mb-5">
-      <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e5d54] mb-4">
-        Birth Details
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
-        <div class="lg:col-span-3">
-          <label for="dob" class="block text-xs font-semibold text-[#6e5d54] mb-1.5">Date of Birth</label>
-          <input type="date" id="dob" class="mauksh-input" value="1995-08-15" />
+    <section class="card">
+      <div class="section-title">Birth Details</div>
+      <div class="form-grid">
+        <div>
+          <label for="dob">Date of Birth</label>
+          <input type="date" id="dob" value="1995-08-15" />
         </div>
-        <div class="lg:col-span-3">
-          <label for="tob" class="block text-xs font-semibold text-[#6e5d54] mb-1.5">Time of Birth (24h)</label>
-          <input type="time" id="tob" class="mauksh-input" step="60" value="10:30" />
+        <div>
+          <label for="tob">Time of Birth (24h)</label>
+          <input type="time" id="tob" step="60" value="10:30" />
         </div>
-        <div class="sm:col-span-2 lg:col-span-6">
-          <label for="placeInput" class="block text-xs font-semibold text-[#6e5d54] mb-1.5">Place of Birth (Live Open-Meteo Search)</label>
-          <div class="relative place-wrap">
-            <input type="text" id="placeInput" class="mauksh-input pr-24" autocomplete="off" placeholder="Type city or town name (e.g., Rudrapur, Delhi, London)..." />
-            <span id="placeStatus" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#6e5d54] pointer-events-none"></span>
-            <div id="suggestions" class="suggestions"></div>
+        <div class="span-2-sm">
+          <label for="placeInput">Place of Birth (Live Search)</label>
+          <div class="place-wrap">
+            <input type="text" id="placeInput" autocomplete="off" placeholder="Type city or town name..." />
+            <span class="place-status" id="placeStatus"></span>
+            <div class="suggestions" id="suggestions"></div>
           </div>
         </div>
       </div>
 
-      <!-- Selected Place Pill & Errors -->
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <div id="selectedChip" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f8f2e4] border border-[#e6d5ad] text-xs text-[#2c221e]"></div>
-        <div id="jsonActiveChip" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e7f4ed] border border-[#b8dcc8] text-xs text-[#266045] font-medium">
-          Using Calibrated JSON Override
-          <button type="button" id="clearJsonBtn" class="ml-1 underline hover:opacity-80">Clear</button>
-        </div>
-      </div>
+      <div id="selectedChip" class="selected-chip" style="display:none;"></div>
+      <div id="errorMsg" class="error-msg"></div>
 
-      <div id="errorMsg" class="hidden mt-3 rounded-lg bg-[#fceceb] border border-[#efc5c1] text-[#9f3328] px-3 py-2 text-xs font-medium"></div>
-
-      <!-- Collapsible Manual Coordinates -->
-      <details class="mt-3">
-        <summary class="text-xs font-semibold text-[#b87d14] hover:underline">Manual Coordinates &amp; UTC Offset</summary>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2.5">
+      <details>
+        <summary>Manual Coordinates &amp; UTC Offset</summary>
+        <div class="coord-grid">
           <div>
-            <label for="lat" class="block text-xs font-semibold text-[#6e5d54] mb-1">Latitude (°N)</label>
-            <input type="number" id="lat" class="mauksh-input" step="0.0001" placeholder="e.g. 28.9790" />
+            <label for="lat">Latitude (°N)</label>
+            <input type="number" id="lat" step="0.0001" placeholder="e.g. 28.9790" />
           </div>
           <div>
-            <label for="lon" class="block text-xs font-semibold text-[#6e5d54] mb-1">Longitude (°E)</label>
-            <input type="number" id="lon" class="mauksh-input" step="0.0001" placeholder="e.g. 79.3999" />
+            <label for="lon">Longitude (°E)</label>
+            <input type="number" id="lon" step="0.0001" placeholder="e.g. 79.3999" />
           </div>
           <div>
-            <label for="tz" class="block text-xs font-semibold text-[#6e5d54] mb-1">UTC Offset (hours)</label>
-            <input type="number" id="tz" class="mauksh-input" step="0.25" placeholder="e.g. 5.5" />
+            <label for="tz">UTC Offset (hours)</label>
+            <input type="number" id="tz" step="0.25" placeholder="e.g. 5.5" />
           </div>
         </div>
       </details>
 
-      <!-- Collapsible Calibrated Chart JSON Import Drawer -->
-      <details class="mt-3">
-        <summary class="text-xs font-semibold text-[#b87d14] hover:underline">Paste Calibrated Chart JSON from mauksh.in (Optional Ephemeris Override)</summary>
-        <div class="mt-2.5 rounded-xl bg-[#f8f2e4] border border-[#e6d5ad] p-3.5">
-          <p class="text-[11.5px] text-[#6e5d54] mb-2">
-            Paste exact sidereal longitudes (0–360°), Lagna, and Ayanamsa from your calibrated Kundali engine to override the built-in Keplerian approximations. Optional <code class="px-1 py-0.5 bg-white rounded">retrograde</code> object supported.
-          </p>
-          <textarea id="jsonInput" class="mauksh-textarea" placeholder='{"ayanamsa":23.79,"lagna":195.42,"planets":{"Sun":118.12,"Moon":354.80,"Mars":172.05,"Mercury":136.44,"Jupiter":221.30,"Venus":116.95,"Saturn":328.40,"Rahu":185.10,"Ketu":5.10},"retrograde":{"Saturn":true}}'></textarea>
-          <div class="flex flex-wrap gap-2 mt-2.5">
-            <button type="button" id="applyJsonBtn" class="px-3.5 py-1.5 rounded-lg bg-[#2c221e] text-white text-xs font-semibold hover:opacity-90 transition">
-              Apply Calibrated JSON
-            </button>
-            <button type="button" id="sampleJsonBtn" class="px-3.5 py-1.5 rounded-lg bg-white border border-[#e6d5ad] text-[#2c221e] text-xs font-semibold hover:bg-[#fdf4dc] transition">
-              Load Example Template
-            </button>
-          </div>
-        </div>
-      </details>
-
-      <!-- Controls Bar -->
-      <div class="mt-5 pt-4 border-t border-[#f1e6cc] flex flex-wrap items-center justify-between gap-3 no-print">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2">
-            <label for="ayurMode" class="text-xs font-semibold text-[#6e5d54] whitespace-nowrap">Ayurdaya:</label>
-            <select id="ayurMode" class="mauksh-select !h-9 !w-auto min-w-[175px] !text-[13px]">
+      <div class="controls-bar no-print">
+        <div class="opts-row">
+          <div class="mode-group">
+            <label for="ayurMode" style="margin:0;">Ayurdaya:</label>
+            <select id="ayurMode">
               <option value="auto">Auto (Strongest)</option>
               <option value="pindayu">Pindayu (Sun)</option>
               <option value="nisargayu">Nisargayu (Moon)</option>
               <option value="amsayu">Amsayu (Lagna)</option>
             </select>
           </div>
-          <label class="inline-flex items-center gap-2 text-xs font-medium text-[#2c221e] cursor-pointer">
-            <input type="checkbox" id="includeNodes" class="rounded border-[#d4bc84] text-[#b87d14] focus:ring-[#b87d14]" />
-            <span>Include Rahu/Ketu study weight (non-BPHS)</span>
+          <label class="check-label" title="Non-BPHS experimental override">
+            <input type="checkbox" id="includeNodes" />
+            Include Rahu/Ketu (non-BPHS override)
           </label>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="calcBtn" class="h-9 px-4 rounded-xl bg-[#b87d14] hover:bg-[#9a660f] text-white text-xs sm:text-[13px] font-semibold transition">
-            Calculate
-          </button>
-          <button type="button" onclick="window.print()" class="h-9 px-3.5 rounded-xl bg-white border border-[#e6d5ad] hover:bg-[#f8f2e4] text-[#2c221e] text-xs sm:text-[13px] font-semibold transition">
-            Print / Save PDF
-          </button>
-          <button type="button" id="downloadBtn" class="h-9 px-3.5 rounded-xl bg-white border border-[#e6d5ad] hover:bg-[#f8f2e4] text-[#2c221e] text-xs sm:text-[13px] font-semibold transition">
-            Download HTML
-          </button>
+        <div class="btn-group">
+          <button class="primary" id="calcBtn">Calculate</button>
+          <button onclick="window.print()">Print / Save PDF</button>
+          <button id="downloadBtn">Save HTML</button>
         </div>
       </div>
     </section>
 
-    <!-- Primary Result Card -->
-    <section id="resultCard" class="mauksh-card p-5 sm:p-6 mb-5 hidden">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-        <div class="md:col-span-7">
-          <div id="bracketLabel" class="text-xs font-bold uppercase tracking-[0.08em] text-[#b87d14] mb-1">
-            Estimated Bracket
-          </div>
-          <div id="finalScore" class="font-serif-mauksh text-4xl sm:text-5xl font-bold text-[#2c221e] leading-none">
-            — <span class="font-sans text-base font-medium text-[#6e5d54]">years</span>
-          </div>
-          <div class="bar-track mt-4">
-            <div id="barFill" class="bar-fill"></div>
-          </div>
-          <div class="flex justify-between text-[11px] text-[#6e5d54] mt-1.5">
+    <section class="card" id="resultCard" style="display:none;">
+      <div class="hero-grid">
+        <div>
+          <div class="bracket-tag" id="bracketLabel">Estimated Bracket</div>
+          <div class="score" id="finalScore">— <small>years</small></div>
+          <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+          <div class="bar-scale">
             <span>0</span>
             <span>Alpayu (32)</span>
             <span>Madhyayu (70)</span>
             <span>Purnayu (100+)</span>
           </div>
-          <div id="lagnaFactors" class="mt-3"></div>
+          <div style="margin-top:12px;" id="lagnaFactors"></div>
         </div>
 
-        <div class="md:col-span-5 grid grid-cols-2 gap-2.5">
-          <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-3">
-            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#6e5d54]">Steepest Harana</div>
-            <div id="steepestTotal" class="text-base font-bold text-[#2c221e] mt-0.5 tabular-nums">—</div>
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="k">Steepest Harana</div>
+            <div class="v" id="steepestTotal">—</div>
           </div>
-          <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-3">
-            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#6e5d54]">Cumulative Harana</div>
-            <div id="cumulativeTotal" class="text-base font-bold text-[#2c221e] mt-0.5 tabular-nums">—</div>
+          <div class="metric">
+            <div class="k">Cumulative Harana</div>
+            <div class="v" id="cumulativeTotal">—</div>
           </div>
-          <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-3">
-            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#6e5d54]">Nisargayu / Amsayu</div>
-            <div id="altSystems" class="text-[13.5px] font-bold text-[#2c221e] mt-0.5 tabular-nums">—</div>
+          <div class="metric">
+            <div class="k">Nisargayu / Amsayu</div>
+            <div class="v" id="altSystems" style="font-size:13.5px;">—</div>
           </div>
-          <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-3">
-            <div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#6e5d54]">Strongest Factor</div>
-            <div id="strongestText" class="text-[13.5px] font-bold text-[#2c221e] mt-0.5">—</div>
+          <div class="metric">
+            <div class="k">Strongest / Lagna</div>
+            <div class="v" id="strongestText" style="font-size:13.5px;">—</div>
           </div>
         </div>
       </div>
-      <p id="astroMeta" class="text-xs text-[#6e5d54] mt-4 pt-3 border-t border-[#f2e8cf]"></p>
+      <p class="footnote" id="astroMeta"></p>
     </section>
 
-    <!-- Jaimini Three Pairs Card -->
-    <section id="jaiminiCard" class="mauksh-card p-5 sm:p-6 mb-5 hidden">
-      <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e5d54] mb-3">
-        Jaimini Three Pairs Cross-Check (True Hora Lagna)
-      </div>
-      <div id="jaiminiSummary" class="mb-3 text-sm"></div>
-      <div id="jaiminiDivergenceAlert" class="hidden mb-3 rounded-xl bg-[#fef6e0] border border-[#ebd193] text-[#784d06] px-3.5 py-2.5 text-xs leading-relaxed"></div>
-      <div id="jaiminiPairs" class="flex flex-wrap gap-1.5"></div>
-      <p id="horaLagnaMeta" class="text-[11.5px] text-[#6e5d54] mt-3"></p>
+    <section class="card" id="jaiminiCard" style="display:none;">
+      <div class="section-title">Jaimini Three Pairs Cross-Check</div>
+      <div id="jaiminiSummary" style="margin-bottom:10px;"></div>
+      <div id="jaiminiPairs"></div>
     </section>
 
-    <!-- Planetary Pindayu Table -->
-    <section id="tableCard" class="mauksh-card p-5 sm:p-6 mb-5 hidden">
-      <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e5d54] mb-3">
-        Planetary Breakdown (Side-by-Side Harana)
-      </div>
-      <div class="overflow-x-auto">
+    <section class="card" id="tableCard" style="display:none;">
+      <div class="section-title">Planetary Breakdown (Side-by-Side Harana)</div>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -373,35 +571,29 @@
           <tbody id="tbody"></tbody>
         </table>
       </div>
-      <p class="text-xs text-[#6e5d54] mt-3">
-        * Rahu &amp; Ketu are excluded from the classical BPHS Pindayu sum by default. They appear above strictly for nodal axis, house, and Maraka/Dasha context unless the non-BPHS study-weight checkbox is enabled.
+      <p class="footnote">
+        * Rahu &amp; Ketu are excluded from Pindayu by default unless the non-BPHS override is checked.
       </p>
     </section>
 
-    <!-- Maraka & Nodal Context Card -->
-    <section id="marakaCard" class="mauksh-card p-5 sm:p-6 mb-5 hidden">
-      <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e5d54] mb-3">
-        Maraka &amp; Nodal Context
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-4">
-          <h3 class="text-xs font-bold text-[#2c221e] mb-2">Primary Marakas (2nd &amp; 7th Houses)</h3>
-          <div id="primaryMarakas" class="text-[13px] space-y-1.5"></div>
+    <section class="card" id="marakaCard" style="display:none;">
+      <div class="section-title">Maraka &amp; Nodal Context</div>
+      <div class="two-col">
+        <div class="subbox">
+          <h3>Primary Marakas (2nd &amp; 7th Houses)</h3>
+          <div id="primaryMarakas"></div>
         </div>
-        <div class="rounded-xl bg-[#fcf9f2] border border-[#efe4ca] p-4">
-          <h3 class="text-xs font-bold text-[#2c221e] mb-2">Secondary &amp; Nodal Indicators (8th / 12th / Rahu-Ketu)</h3>
-          <div id="secondaryMarakas" class="text-[13px] space-y-1.5"></div>
+        <div class="subbox">
+          <h3>Secondary &amp; Nodal Indicators (8th / 12th / Rahu-Ketu)</h3>
+          <div id="secondaryMarakas"></div>
         </div>
       </div>
     </section>
 
-    <!-- Vimshottari Mahadasha & Bhukti Card -->
-    <section id="dashaCard" class="mauksh-card p-5 sm:p-6 mb-5 hidden">
-      <div class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6e5d54] mb-2">
-        Vimshottari Mahadasha &amp; Maraka Window Check
-      </div>
-      <p id="dashaStartMeta" class="text-xs text-[#6e5d54] mb-3"></p>
-      <div class="overflow-x-auto">
+    <section class="card" id="dashaCard" style="display:none;">
+      <div class="section-title">Vimshottari Mahadasha &amp; Maraka Window Check</div>
+      <p class="footnote" style="margin:0 0 12px;" id="dashaStartMeta"></p>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -416,11 +608,9 @@
         </table>
       </div>
 
-      <details open class="mt-5">
-        <summary class="text-xs font-semibold text-[#b87d14] hover:underline">
-          Antardasha (Bhukti) Windows Within ±8 Years of Selected Ayurdaya Total
-        </summary>
-        <div class="overflow-x-auto mt-2.5">
+      <details open style="margin-top:16px;">
+        <summary>Antardasha (Bhukti) Windows Within ±8 Years of Selected Total</summary>
+        <div class="table-wrap" style="margin-top:10px;">
           <table>
             <thead>
               <tr>
@@ -436,10 +626,31 @@
         </div>
       </details>
     </section>
+
+    <section class="card" id="shoolaCard" style="display:none;">
+      <div class="section-title">Shoola Dasha (9-Year Cycles) &amp; Vimshottari Convergence</div>
+      <p class="footnote" style="margin:0 0 12px;" id="shoolaMeta"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Shoola Sign</th>
+              <th class="num">Age Span</th>
+              <th>Start – End</th>
+              <th>Overlapping Vimshottari MD</th>
+              <th>Rudra / Maraka Flags</th>
+            </tr>
+          </thead>
+          <tbody id="shoolaBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote">
+        * Shoola Dasha starts from the stronger of Lagna (1st) or 7th house (occupants + lord in Kendra/Trikona). Rudra is approximated as the stronger of the 2nd or 8th lord.
+      </p>
+    </section>
   </div>
 
   <script>
-    // Classical constants
     const SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
     const SIGN_LORDS = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
     const PARAMAYU = { Sun:19, Moon:25, Mars:15, Mercury:12, Jupiter:15, Venus:21, Saturn:20 };
@@ -470,32 +681,22 @@
     const placeStatus = document.getElementById("placeStatus");
     const suggestionsEl = document.getElementById("suggestions");
     const selectedChip = document.getElementById("selectedChip");
-    const jsonActiveChip = document.getElementById("jsonActiveChip");
     const errorMsg = document.getElementById("errorMsg");
 
     let selectedTimezone = null;
     let searchTimer = null;
-    let calibratedOverride = null;
 
     function showError(msg) {
-      if (!msg) {
-        errorMsg.classList.add("hidden");
-        errorMsg.textContent = "";
-        return;
-      }
+      if (!msg) { errorMsg.classList.remove("show"); errorMsg.textContent = ""; return; }
       errorMsg.textContent = msg;
-      errorMsg.classList.remove("hidden");
+      errorMsg.classList.add("show");
     }
 
-    // Exact UTC offset for IANA timezone on birth date using Intl.DateTimeFormat
     function getOffsetHours(timeZone, dateStr) {
       try {
         const [y, m, d] = dateStr.split("-").map(Number);
         const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-        const parts = new Intl.DateTimeFormat("en-US", {
-          timeZone,
-          timeZoneName: "shortOffset"
-        }).formatToParts(dt);
+        const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" }).formatToParts(dt);
         const tzPart = parts.find(p => p.type === "timeZoneName")?.value || "GMT";
         if (tzPart === "GMT" || tzPart === "UTC") return 0;
         const match = tzPart.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
@@ -508,12 +709,11 @@
     }
 
     function updateSelectedChip(label, lat, lon, tzName, tzOffset) {
-      selectedChip.classList.remove("hidden");
+      selectedChip.style.display = "inline-flex";
       const sign = tzOffset >= 0 ? "+" : "";
-      selectedChip.innerHTML = `<strong class="text-[#b87d14]">${label}</strong> · ${lat.toFixed(4)}°, ${lon.toFixed(4)}° · ${tzName || "UTC"} (UTC${sign}${tzOffset})`;
+      selectedChip.innerHTML = `<strong>${label}</strong> · ${lat.toFixed(4)}°, ${lon.toFixed(4)}° · ${tzName || "UTC"} (UTC${sign}${tzOffset})`;
     }
 
-    // Live Open-Meteo Geocoding API search
     async function searchPlaces(query) {
       const q = query.trim();
       if (q.length < 2) {
@@ -531,7 +731,7 @@
         const results = data.results || [];
         placeStatus.textContent = "";
         if (!results.length) {
-          suggestionsEl.innerHTML = `<div class="sug-item"><span class="text-xs text-[#6e5d54]">No matching places found</span></div>`;
+          suggestionsEl.innerHTML = `<div class="sug-item"><span class="sug-sub">No matching places found</span></div>`;
           suggestionsEl.classList.add("open");
           return;
         }
@@ -540,10 +740,10 @@
           return `
             <div class="sug-item" data-idx="${idx}">
               <div>
-                <div class="text-[13.5px] font-semibold text-[#2c221e]">${r.name}</div>
-                <div class="text-[11.5px] text-[#6e5d54]">${region || "Unknown region"}</div>
+                <div class="sug-main">${r.name}</div>
+                <div class="sug-sub">${region || "Unknown region"}</div>
               </div>
-              <div class="text-[11px] font-semibold text-[#b87d14] whitespace-nowrap">${r.timezone || ""}</div>
+              <div class="sug-tz">${r.timezone || ""}</div>
             </div>`;
         }).join("");
         suggestionsEl.classList.add("open");
@@ -569,7 +769,7 @@
         });
       } catch {
         placeStatus.textContent = "";
-        suggestionsEl.innerHTML = `<div class="sug-item"><span class="text-xs text-[#6e5d54]">Could not reach geocoding API. Use Manual Coordinates below.</span></div>`;
+        suggestionsEl.innerHTML = `<div class="sug-item"><span class="sug-sub">Could not reach geocoding API. Enter coordinates manually below.</span></div>`;
         suggestionsEl.classList.add("open");
       }
     }
@@ -578,69 +778,15 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => searchPlaces(placeInput.value), 320);
     });
-
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".place-wrap")) suggestionsEl.classList.remove("open");
     });
-
     document.getElementById("dob").addEventListener("change", () => {
       if (selectedTimezone && document.getElementById("dob").value) {
         document.getElementById("tz").value = getOffsetHours(selectedTimezone, document.getElementById("dob").value);
       }
     });
 
-    // Calibrated Chart JSON Import handlers
-    document.getElementById("sampleJsonBtn").addEventListener("click", () => {
-      const sample = {
-        ayanamsa: 23.795,
-        lagna: 195.42,
-        planets: {
-          Sun: 118.12,
-          Moon: 354.80,
-          Mars: 172.05,
-          Mercury: 136.44,
-          Jupiter: 221.30,
-          Venus: 116.95,
-          Saturn: 328.40,
-          Rahu: 185.10,
-          Ketu: 5.10
-        },
-        retrograde: { Saturn: true }
-      };
-      document.getElementById("jsonInput").value = JSON.stringify(sample, null, 2);
-    });
-
-    document.getElementById("applyJsonBtn").addEventListener("click", () => {
-      try {
-        const raw = document.getElementById("jsonInput").value.trim();
-        if (!raw) throw new Error("Paste a JSON chart object first.");
-        const parsed = JSON.parse(raw);
-        if (typeof parsed.lagna !== "number" || !parsed.planets) {
-          throw new Error("JSON must include numeric 'lagna' and a 'planets' object.");
-        }
-        const required = ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn"];
-        for (const p of required) {
-          if (typeof parsed.planets[p] !== "number") {
-            throw new Error(`Missing numeric longitude for ${p} inside 'planets'.`);
-          }
-        }
-        calibratedOverride = parsed;
-        jsonActiveChip.classList.remove("hidden");
-        showError("");
-        calculate();
-      } catch (err) {
-        showError(`Invalid Calibrated JSON: ${err.message}`);
-      }
-    });
-
-    document.getElementById("clearJsonBtn").addEventListener("click", () => {
-      calibratedOverride = null;
-      jsonActiveChip.classList.add("hidden");
-      showError("");
-      if (document.getElementById("lat").value && document.getElementById("lon").value) calculate();
-    });
-
-    // Math helpers
     const norm = (x) => ((x % 360) + 360) % 360;
     const d2r = Math.PI / 180;
     const r2d = 180 / Math.PI;
@@ -726,27 +872,10 @@
       return norm(Math.atan2(y, x) * r2d);
     }
 
-    // Approximate local sunrise hour (0–24) for true Hora Lagna calculation
-    function approxSunriseLocalHour(y, m, d, lat, lon, tz) {
-      const jd0 = julianDay(y, m, d, 0);
-      const n = jd0 - 2451545.0;
-      const g = norm(357.529 + 0.98560028 * n) * d2r;
-      const q = norm(280.459 + 0.98564736 * n);
-      const L = norm(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * d2r;
-      const e = (23.439 - 0.00000036 * n) * d2r;
-      const dec = Math.asin(Math.sin(e) * Math.sin(L));
-      const cosH = (Math.cos(90.833 * d2r) - Math.sin(lat * d2r) * Math.sin(dec)) / (Math.cos(lat * d2r) * Math.cos(dec));
-      if (cosH > 1 || cosH < -1) return 6.0;
-      const Hhrs = (Math.acos(cosH) * r2d) / 15;
-      const eotMin = 9.87 * Math.sin(2 * L) - 7.53 * Math.cos(g) - 1.5 * Math.sin(g);
-      const solarNoonLocal = 12 - lon / 15 + tz - eotMin / 60;
-      return solarNoonLocal - Hhrs;
-    }
-
     function fmtLon(lon) {
-      const s = Math.floor(norm(lon) / 30);
-      const deg = Math.floor(norm(lon) % 30);
-      const min = Math.floor(((norm(lon) % 30) - deg) * 60);
+      const s = Math.floor(lon / 30);
+      const deg = Math.floor(lon % 30);
+      const min = Math.floor(((lon % 30) - deg) * 60);
       return `${SIGNS[s]} ${String(deg).padStart(2,"0")}°${String(min).padStart(2,"0")}'`;
     }
 
@@ -791,12 +920,9 @@
       const ayurMode = document.getElementById("ayurMode").value;
       const includeNodes = document.getElementById("includeNodes").checked;
 
-      if (!dobVal || !tobVal) {
-        showError("Please enter both Date and Time of Birth.");
-        return;
-      }
-      if (!calibratedOverride && (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz))) {
-        showError("Please search and select a Place of Birth above, enter Manual Coordinates, or apply a Calibrated Chart JSON.");
+      if (!dobVal || !tobVal) { showError("Please enter both date and time of birth."); return; }
+      if (Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz)) {
+        showError("Please search and select a Place of Birth above (or enter Latitude, Longitude, and UTC offset manually).");
         return;
       }
       showError("");
@@ -804,56 +930,37 @@
       const [y, m, d] = dobVal.split("-").map(Number);
       const [hh, mm] = tobVal.split(":").map(Number);
       const birthDateObj = new Date(y, m - 1, d, hh, mm);
-      const birthLocalHours = hh + mm / 60;
-      const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lon) && !Number.isNaN(tz);
-      const utHours = hasCoords ? (birthLocalHours - tz) : (birthLocalHours - 5.5);
+      const utHours = hh + mm / 60 - tz;
       const jd = julianDay(y, m, d, utHours);
+      const ayan = lahiriAyanamsa(jd);
       const d2000 = jd - 2451543.5;
 
-      let ayan = lahiriAyanamsa(jd);
-      let sid = {};
-      let lagnaSid = 0;
-      let retroMap = {};
+      const sPos = sunLon(d2000);
+      const sPosNext = sunLon(d2000 + 1);
+      const trop = {
+        Sun: sPos.lon,
+        Moon: moonLon(d2000),
+        Mercury: geoPlanetLon(d2000, PLANET_ELS.Mercury, sPos),
+        Venus: geoPlanetLon(d2000, PLANET_ELS.Venus, sPos),
+        Mars: geoPlanetLon(d2000, PLANET_ELS.Mars, sPos),
+        Jupiter: geoPlanetLon(d2000, PLANET_ELS.Jupiter, sPos),
+        Saturn: geoPlanetLon(d2000, PLANET_ELS.Saturn, sPos),
+        Rahu: meanNodeTrop(d2000),
+        Ketu: norm(meanNodeTrop(d2000) + 180)
+      };
+      const tropNext = {
+        Mercury: geoPlanetLon(d2000 + 1, PLANET_ELS.Mercury, sPosNext),
+        Venus: geoPlanetLon(d2000 + 1, PLANET_ELS.Venus, sPosNext),
+        Mars: geoPlanetLon(d2000 + 1, PLANET_ELS.Mars, sPosNext),
+        Jupiter: geoPlanetLon(d2000 + 1, PLANET_ELS.Jupiter, sPosNext),
+        Saturn: geoPlanetLon(d2000 + 1, PLANET_ELS.Saturn, sPosNext)
+      };
 
-      if (calibratedOverride) {
-        ayan = typeof calibratedOverride.ayanamsa === "number" ? calibratedOverride.ayanamsa : ayan;
-        lagnaSid = norm(calibratedOverride.lagna);
-        const cp = calibratedOverride.planets;
-        ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn"].forEach(p => {
-          sid[p] = norm(cp[p]);
-        });
-        sid.Rahu = typeof cp.Rahu === "number" ? norm(cp.Rahu) : norm(meanNodeTrop(d2000) - ayan);
-        sid.Ketu = typeof cp.Ketu === "number" ? norm(cp.Ketu) : norm(sid.Rahu + 180);
-        retroMap = calibratedOverride.retrograde || {};
-      } else {
-        const sPos = sunLon(d2000);
-        const sPosNext = sunLon(d2000 + 1);
-        const trop = {
-          Sun: sPos.lon,
-          Moon: moonLon(d2000),
-          Mercury: geoPlanetLon(d2000, PLANET_ELS.Mercury, sPos),
-          Venus: geoPlanetLon(d2000, PLANET_ELS.Venus, sPos),
-          Mars: geoPlanetLon(d2000, PLANET_ELS.Mars, sPos),
-          Jupiter: geoPlanetLon(d2000, PLANET_ELS.Jupiter, sPos),
-          Saturn: geoPlanetLon(d2000, PLANET_ELS.Saturn, sPos),
-          Rahu: meanNodeTrop(d2000),
-          Ketu: norm(meanNodeTrop(d2000) + 180)
-        };
-        const tropNext = {
-          Mercury: geoPlanetLon(d2000 + 1, PLANET_ELS.Mercury, sPosNext),
-          Venus: geoPlanetLon(d2000 + 1, PLANET_ELS.Venus, sPosNext),
-          Mars: geoPlanetLon(d2000 + 1, PLANET_ELS.Mars, sPosNext),
-          Jupiter: geoPlanetLon(d2000 + 1, PLANET_ELS.Jupiter, sPosNext),
-          Saturn: geoPlanetLon(d2000 + 1, PLANET_ELS.Saturn, sPosNext)
-        };
-        Object.keys(trop).forEach(p => sid[p] = norm(trop[p] - ayan));
-        lagnaSid = norm(computeAsc(jd, lat, lon) - ayan);
-        ["Mercury","Venus","Mars","Jupiter","Saturn"].forEach(p => {
-          retroMap[p] = (((tropNext[p] - trop[p] + 540) % 360) - 180) < 0;
-        });
-      }
-
+      const sid = {};
+      Object.keys(trop).forEach(p => sid[p] = norm(trop[p] - ayan));
+      const lagnaSid = norm(computeAsc(jd, lat, lon) - ayan);
       const lagnaSign = Math.floor(lagnaSid / 30);
+
       const moonSunArc = norm(sid.Moon - sid.Sun);
       const moonIsBenefic = moonSunArc > 72 && moonSunArc < 288;
       const isMalefic = (p) => p === "Sun" || p === "Mars" || p === "Saturn" || p === "Rahu" || p === "Ketu" || (p === "Moon" && !moonIsBenefic);
@@ -869,6 +976,7 @@
       const lord7 = SIGN_LORDS[signOfHouse(7)];
       const lord8 = SIGN_LORDS[signOfHouse(8)];
       const lord12 = SIGN_LORDS[signOfHouse(12)];
+      const occ1 = Object.keys(sid).filter(p => houses[p] === 1);
       const occ2 = Object.keys(sid).filter(p => houses[p] === 2);
       const occ7 = Object.keys(sid).filter(p => houses[p] === 7);
       const occ8 = Object.keys(sid).filter(p => houses[p] === 8);
@@ -877,7 +985,6 @@
       const primaryMarakaSet = new Set([lord2, lord7, ...occ2, ...occ7]);
       const secondaryMarakaSet = new Set([lord8, lord12, ...occ8, ...occ12, "Rahu", "Ketu"]);
 
-      // Main 7-planet Pindayu & Harana calculation
       const tbody = document.getElementById("tbody");
       tbody.innerHTML = "";
       let pindayuRaw = 0, steepestSum = 0, cumulativeSum = 0, nisargaSum = 0;
@@ -891,14 +998,14 @@
         pindayuRaw += raw;
         nisargaSum += NISARGA_YRS[p];
 
-        const isRetro = Boolean(retroMap[p]);
+        const isRetro = (p !== "Sun" && p !== "Moon") && (((tropNext[p] - trop[p] + 540) % 360) - 180 < 0);
         const isCombust = (p !== "Sun") && shortestArc(pLon, sid.Sun) <= COMBUST_ORB[p];
         const inEnemy = ENEMIES[p].includes(SIGN_LORDS[pSign]);
 
         const cuts = [];
         const flags = [];
-        if (isRetro) flags.push(`<span class="pill pill-green">Retro</span>`);
-        if (primaryMarakaSet.has(p)) flags.push(`<span class="pill pill-amber">Maraka</span>`);
+        if (isRetro) flags.push(`<span class="pill green">Retro</span>`);
+        if (primaryMarakaSet.has(p)) flags.push(`<span class="pill amber">Maraka</span>`);
 
         if (h >= 7 && h <= 12) {
           const denom = 13 - h;
@@ -906,29 +1013,23 @@
           cuts.push({ name: `Chakrapata H${h}`, r });
         }
         if (isCombust) {
-          if (p === "Venus" || p === "Saturn") {
-            flags.push(`<span class="pill">Combust Exempt</span>`);
-          } else {
-            cuts.push({ name: "Combust 1/2", r: 0.5 });
-          }
+          if (p === "Venus" || p === "Saturn") flags.push(`<span class="pill">Combust Exempt</span>`);
+          else cuts.push({ name: "Combust 1/2", r: 0.5 });
         }
         if (inEnemy) {
-          if (isRetro) {
-            flags.push(`<span class="pill">Enemy Retro Exempt</span>`);
-          } else {
-            cuts.push({ name: "Enemy 1/3", r: 1 / 3 });
-          }
+          if (isRetro) flags.push(`<span class="pill">Enemy Retro Exempt</span>`);
+          else cuts.push({ name: "Enemy 1/3", r: 1 / 3 });
         }
 
         let steep = raw, cum = raw, haranaHtml = "";
         if (cuts.length === 0) {
-          haranaHtml = `<span class="text-xs text-[#6e5d54]">None</span>`;
+          haranaHtml = `<span style="color:var(--muted);font-size:12px;">None</span>`;
         } else {
           const top = cuts.reduce((a, b) => b.r > a.r ? b : a);
           steep = raw * (1 - top.r);
           cuts.forEach(c => {
             cum *= (1 - c.r);
-            haranaHtml += `<span class="pill pill-red">${c.name} −${(c.r * 100).toFixed(0)}%</span>`;
+            haranaHtml += `<span class="pill red">${c.name} −${(c.r * 100).toFixed(0)}%</span>`;
           });
         }
         steepestSum += steep;
@@ -946,7 +1047,6 @@
           </tr>`;
       });
 
-      // Optional Non-BPHS Rahu/Ketu Override
       let nodeOverrideBonus = 0;
       if (includeNodes) {
         const weights = { Rahu: 18, Ketu: 7 };
@@ -960,21 +1060,21 @@
       ["Rahu","Ketu"].forEach(n => {
         const h = houses[n];
         const mTags = [];
-        if (h === 2 || h === 7) mTags.push(`<span class="pill pill-amber">Maraka H${h}</span>`);
-        if (h === 8 || h === 12) mTags.push(`<span class="pill pill-amber">Dusthana H${h}</span>`);
+        if (h === 2 || h === 7) mTags.push(`<span class="pill amber">Maraka H${h}</span>`);
+        if (h === 8 || h === 12) mTags.push(`<span class="pill amber">Dusthana H${h}</span>`);
         tbody.innerHTML += `
           <tr class="node-row">
             <td><strong>${n}</strong></td>
             <td>${fmtLon(sid[n])}</td>
             <td class="num">${h}</td>
-            <td class="num text-[#6e5d54]">—</td>
-            <td class="num text-[#6e5d54]">${includeNodes ? (n === "Rahu" ? "18*" : "7*") : "Excl."}</td>
-            <td class="num text-[#6e5d54]">${includeNodes ? "Override" : "Excl."}</td>
+            <td class="num" style="color:var(--muted);">—</td>
+            <td class="num" style="color:var(--muted);">${includeNodes ? (n === "Rahu" ? "18*" : "7*") : "Excl."}</td>
+            <td class="num" style="color:var(--muted);">${includeNodes ? "Override" : "Excl."}</td>
             <td><span class="pill">Mean Node · Retro</span> ${mTags.join("")}</td>
           </tr>`;
       });
 
-      // Lagna Strength & Lagnayu
+      // Lagna Strength & Amsayu (Navamsa)
       const lagnaLord = SIGN_LORDS[lagnaSign];
       const llHouse = houses[lagnaLord];
       const benInLagna = ["Jupiter","Venus","Mercury"].some(p => houses[p] === 1);
@@ -989,11 +1089,9 @@
       const lagnaStrong = lScore >= 1;
       const lagnayu = lagnaStrong ? (lagnaSid / 30) : ((lagnaSid % 30) / 30);
 
-      // Navamsa-based Amsayu estimate
-      const navamsaTotal = (lagnaSign * 9 + Math.floor((lagnaSid % 30) / (30 / 9))) / 9;
-      const amsayuEst = Math.max(25, (steepestSum * 0.82) + navamsaTotal + lagnayu);
+      const navamsaCount = (lagnaSign * 9 + Math.floor((lagnaSid % 30) / (30 / 9))) / 9;
+      const amsayuEst = Math.max(25, (steepestSum * 0.82) + navamsaCount + lagnayu);
 
-      // Auto Strongest Selector (Sun -> Pindayu, Moon -> Nisargayu, Lagna -> Amsayu)
       const sunScore = (houses.Sun === 1 || houses.Sun === 10 ? 2 : 1) + (ENEMIES.Sun.includes(SIGN_LORDS[Math.floor(sid.Sun/30)]) ? -1 : 0);
       const moonScore = (moonIsBenefic ? 2 : 0) + ([1,4,7,10].includes(houses.Moon) ? 1 : 0);
       const lagnaScore = lScore + 1;
@@ -1013,83 +1111,78 @@
       if (effectiveMode === "nisargayu") selectedTotal = nisargaSum + nodeOverrideBonus;
       else if (effectiveMode === "amsayu") selectedTotal = amsayuEst + nodeOverrideBonus;
 
+      document.getElementById("steepestTotal").textContent = `${steepFinal.toFixed(2)} yrs`;
+      document.getElementById("cumulativeTotal").textContent = `${cumFinal.toFixed(2)} yrs`;
+      document.getElementById("altSystems").textContent = `${nisargaSum.toFixed(0)} / ${amsayuEst.toFixed(1)} yrs`;
+      document.getElementById("strongestText").textContent = `${strongest} (${effectiveMode.toUpperCase()})`;
+      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral Lagna"]).map(f => `<span class="pill">${f}</span>`).join("");
+      document.getElementById("finalScore").innerHTML = `${selectedTotal.toFixed(2)} <small>years</small>`;
+      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)} · Raw Pindayu: ${pindayuRaw.toFixed(2)} yrs · Lagnayu: ${lagnayu.toFixed(2)} yrs`;
+
       let bracket = "Purnayu (Long)";
       if (selectedTotal < 32) bracket = "Alpayu (Short)";
       else if (selectedTotal < 70) bracket = "Madhyayu (Medium)";
+      document.getElementById("bracketLabel").textContent = `${effectiveMode.toUpperCase()} Bracket · ${bracket}`;
+      document.getElementById("barFill").style.width = `${Math.min(100, (selectedTotal / 100) * 100)}%`;
 
-      // True Hora Lagna from sunrise / birth-time delta
-      const srHour = hasCoords ? approxSunriseLocalHour(y, m, d, lat, lon, tz) : 6.0;
-      let hoursFromSunrise = birthLocalHours - srHour;
-      if (hoursFromSunrise < 0) hoursFromSunrise += 24;
-      const horaLagnaLon = norm(sid.Sun + hoursFromSunrise * 30);
-      const horaLagnaSign = Math.floor(horaLagnaLon / 30);
-
-      // Jaimini Three Pairs
-      const lord8Sign = Math.floor(sid[lord8] / 30);
+      // Jaimini Three Pairs with explicit 1-1-1 Tie-Breaker (Pair 1)
+      const lord8Sign = signOfHouse(8);
       const satSign = Math.floor(sid.Saturn / 30);
       const moonSign = Math.floor(sid.Moon / 30);
+      const horaLagnaSign = Math.floor(norm(lagnaSid + (houses.Sun >= 7 ? 180 : 0)) / 30);
 
       const pairs = [
         { label: "Lagna Lord & 8th Lord", a: modality(Math.floor(sid[lagnaLord]/30)), b: modality(lord8Sign) },
         { label: "Saturn & Moon", a: modality(satSign), b: modality(moonSign) },
         { label: "Lagna & Hora Lagna", a: modality(lagnaSign), b: modality(horaLagnaSign) }
       ];
+
       const votes = { Short: 0, Medium: 0, Long: 0 };
-      document.getElementById("jaiminiPairs").innerHTML = pairs.map(pr => {
+      const pairResults = pairs.map(pr => {
         const res = pairBracket(pr.a, pr.b);
         if (res.startsWith("Short")) votes.Short++;
         else if (res.startsWith("Medium")) votes.Medium++;
         else votes.Long++;
-        return `<span class="pill"><strong>${pr.label}:</strong> ${pr.a} / ${pr.b} → ${res}</span>`;
-      }).join("");
+        return { ...pr, res };
+      });
 
-      const majority = Object.entries(votes).sort((a,b) => b[1]-a[1])[0][0];
-      const agrees = (majority === "Short" && bracket.startsWith("Alpayu")) ||
-                     (majority === "Medium" && bracket.startsWith("Madhyayu")) ||
-                     (majority === "Long" && bracket.startsWith("Purnayu"));
+      document.getElementById("jaiminiPairs").innerHTML = pairResults
+        .map(pr => `<span class="pill"><strong>${pr.label}:</strong> ${pr.a} / ${pr.b} → ${pr.res}</span>`)
+        .join("");
+
+      const maxVotes = Math.max(votes.Short, votes.Medium, votes.Long);
+      const topBrackets = Object.entries(votes)
+        .filter(([, count]) => count === maxVotes)
+        .map(([label]) => label);
+
+      const isTie = topBrackets.length > 1;
+      const pair1Bracket = pairResults[0].res.split(" ")[0];
+      const majority = isTie ? pair1Bracket : topBrackets[0];
+
+      const agrees =
+        (majority === "Short" && bracket.startsWith("Alpayu")) ||
+        (majority === "Medium" && bracket.startsWith("Madhyayu")) ||
+        (majority === "Long" && bracket.startsWith("Purnayu"));
+
+      const summaryLabel = isTie
+        ? `1-1-1 Tie → Pair 1 Tie-Breaker: <strong>${majority}</strong>`
+        : `Majority: <strong>${majority}</strong>`;
 
       document.getElementById("jaiminiSummary").innerHTML =
-        `Majority Bracket: <strong>${majority}</strong> &nbsp;·&nbsp; ` +
+        `${summaryLabel} · ` +
         (agrees
-          ? `<span class="pill pill-green">Agrees with ${bracket}</span>`
-          : `<span class="pill pill-amber">Diverges from ${bracket}</span>`);
+          ? `<span class="pill green">Agrees with ${bracket}</span>`
+          : `<span class="pill amber">Diverges from ${bracket}</span>`);
 
-      const divAlert = document.getElementById("jaiminiDivergenceAlert");
-      if (!agrees) {
-        divAlert.classList.remove("hidden");
-        divAlert.innerHTML =
-          `<strong>Bracket Divergence Detected:</strong> Jaimini Three Pairs votes <strong>${majority}</strong> while ${effectiveMode.toUpperCase()} lands in <strong>${bracket}</strong> (${selectedTotal.toFixed(1)} yrs; Steepest ${steepFinal.toFixed(1)} vs Cumulative ${cumFinal.toFixed(1)} yrs). ` +
-          `Inspect Cumulative Harana, the 8th-house axis, and Double Maraka / Nodal Bhukti windows near the bracket boundary rather than relying on a single decimal.`;
-      } else {
-        divAlert.classList.add("hidden");
-      }
-
-      document.getElementById("horaLagnaMeta").textContent =
-        `True Hora Lagna: ${fmtLon(horaLagnaLon)} (${hoursFromSunrise.toFixed(2)} hrs from est. sunrise ${srHour.toFixed(2)}h local).`;
-
-      // Populate Primary Result Card
-      document.getElementById("steepestTotal").textContent = `${steepFinal.toFixed(2)} yrs`;
-      document.getElementById("cumulativeTotal").textContent = `${cumFinal.toFixed(2)} yrs`;
-      document.getElementById("altSystems").textContent = `${nisargaSum.toFixed(0)} / ${amsayuEst.toFixed(1)} yrs`;
-      document.getElementById("strongestText").textContent = `${strongest} → ${effectiveMode.toUpperCase()}`;
-      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral Lagna"]).map(f => `<span class="pill">${f}</span>`).join("");
-      document.getElementById("finalScore").innerHTML = `${selectedTotal.toFixed(2)} <span class="font-sans text-base font-medium text-[#6e5d54]">years</span>`;
-      document.getElementById("bracketLabel").textContent = `${effectiveMode.toUpperCase()} Bracket · ${bracket}`;
-      document.getElementById("barFill").style.width = `${Math.min(100, (selectedTotal / 100) * 100)}%`;
-
-      const srcLabel = calibratedOverride ? "Calibrated JSON" : "Client-side Keplerian";
-      document.getElementById("astroMeta").textContent =
-        `Source: ${srcLabel} · Lagna: ${fmtLon(lagnaSid)} · Lahiri Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)} · Raw Pindayu: ${pindayuRaw.toFixed(2)} yrs · Lagnayu: ${lagnayu.toFixed(2)} yrs`;
-
-      // Maraka Summary Card
+      // Maraka Summary
       document.getElementById("primaryMarakas").innerHTML = `
-        <div><strong>2nd House (${SIGNS[signOfHouse(2)]}):</strong> Lord <strong>${lord2}</strong>${occ2.length ? ` · Occupants: <strong>${occ2.join(", ")}</strong>` : " · Empty"}</div>
-        <div><strong>7th House (${SIGNS[signOfHouse(7)]}):</strong> Lord <strong>${lord7}</strong>${occ7.length ? ` · Occupants: <strong>${occ7.join(", ")}</strong>` : " · Empty"}</div>`;
+        <div style="font-size:13px;margin-bottom:6px;"><strong>2nd (${SIGNS[signOfHouse(2)]}):</strong> Lord <strong>${lord2}</strong>${occ2.length ? ` · Occ: <strong>${occ2.join(", ")}</strong>` : ""}</div>
+        <div style="font-size:13px;"><strong>7th (${SIGNS[signOfHouse(7)]}):</strong> Lord <strong>${lord7}</strong>${occ7.length ? ` · Occ: <strong>${occ7.join(", ")}</strong>` : ""}</div>`;
       document.getElementById("secondaryMarakas").innerHTML = `
-        <div><strong>8th (${SIGNS[signOfHouse(8)]}):</strong> ${lord8}${occ8.length ? ` (Occ: ${occ8.join(", ")})` : ""} &nbsp;·&nbsp; <strong>12th (${SIGNS[signOfHouse(12)]}):</strong> ${lord12}${occ12.length ? ` (Occ: ${occ12.join(", ")})` : ""}</div>
-        <div><strong>Rahu:</strong> H${houses.Rahu} (${SIGNS[Math.floor(sid.Rahu/30)]}) &nbsp;·&nbsp; <strong>Ketu:</strong> H${houses.Ketu} (${SIGNS[Math.floor(sid.Ketu/30)]})</div>`;
+        <div style="font-size:13px;margin-bottom:6px;"><strong>8th:</strong> ${lord8}${occ8.length ? ` (${occ8.join(",")})` : ""} · <strong>12th:</strong> ${lord12}${occ12.length ? ` (${occ12.join(",")})` : ""}</div>
+        <div style="font-size:13px;"><strong>Rahu:</strong> H${houses.Rahu} · <strong>Ketu:</strong> H${houses.Ketu}</div>`;
 
-      // Vimshottari Mahadasha & Antardasha (Bhukti)
+      // Vimshottari Mahadasha & Bhukti
       const nakSpan = 360 / 27;
       const nakIdx = Math.floor(sid.Moon / nakSpan);
       const fracPassed = (sid.Moon - nakIdx * nakSpan) / nakSpan;
@@ -1098,25 +1191,27 @@
       const balanceYrs = DASHA_YEARS[startLord] * (1 - fracPassed);
 
       document.getElementById("dashaStartMeta").textContent =
-        `Moon in ${NAKSHATRAS[nakIdx]} (${(fracPassed * 100).toFixed(1)}% elapsed) · Starting Mahadasha: ${startLord} (${balanceYrs.toFixed(2)} yrs balance at birth). Highlighted rows overlap ${selectedTotal.toFixed(1)} yrs.`;
+        `Moon in ${NAKSHATRAS[nakIdx]} (${(fracPassed*100).toFixed(1)}% elapsed) · Starting Mahadasha: ${startLord} (${balanceYrs.toFixed(2)} yrs balance).`;
 
       const dashaBody = document.getElementById("dashaBody");
       const bhuktiBody = document.getElementById("bhuktiBody");
       dashaBody.innerHTML = "";
       bhuktiBody.innerHTML = "";
 
+      const mdRanges = [];
       let curAge = 0;
       for (let i = 0; i < 10; i++) {
         const mdLord = DASHA_ORDER[(startLordIdx + i) % 9];
         const fullDur = DASHA_YEARS[mdLord];
         const dur = i === 0 ? balanceYrs : fullDur;
-        const startAge = curAge;
-        const endAge = curAge + dur;
+        const startAge = curAge, endAge = curAge + dur;
+        mdRanges.push({ mdLord, startAge, endAge });
+
         const overlaps = selectedTotal >= startAge && selectedTotal <= endAge;
         const badges = [];
-        if (overlaps) badges.push(`<span class="pill pill-red">Bracket Window</span>`);
-        if (primaryMarakaSet.has(mdLord)) badges.push(`<span class="pill pill-amber">Primary Maraka</span>`);
-        else if (secondaryMarakaSet.has(mdLord)) badges.push(`<span class="pill">Secondary / Nodal</span>`);
+        if (overlaps) badges.push(`<span class="pill red">Bracket Window</span>`);
+        if (primaryMarakaSet.has(mdLord)) badges.push(`<span class="pill amber">Primary Maraka</span>`);
+        else if (secondaryMarakaSet.has(mdLord)) badges.push(`<span class="pill">Secondary/Nodal</span>`);
 
         dashaBody.innerHTML += `
           <tr class="${overlaps ? "highlight-row" : ""}">
@@ -1124,7 +1219,7 @@
             <td>${fmtDate(addYears(birthDateObj, startAge))}</td>
             <td>${fmtDate(addYears(birthDateObj, endAge))}</td>
             <td class="num">${startAge.toFixed(1)}–${endAge.toFixed(1)}</td>
-            <td>${badges.join("") || `<span class="text-xs text-[#6e5d54]">—</span>`}</td>
+            <td>${badges.join("") || `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
           </tr>`;
 
         const mdIdxInOrder = DASHA_ORDER.indexOf(mdLord);
@@ -1132,50 +1227,91 @@
         for (let j = 0; j < 9; j++) {
           const adLord = DASHA_ORDER[(mdIdxInOrder + j) % 9];
           const adDur = (fullDur * DASHA_YEARS[adLord]) / 120;
-          const bStart = bCursor;
-          const bEnd = bCursor + adDur;
+          const bStart = bCursor, bEnd = bCursor + adDur;
           bCursor = bEnd;
           if (bEnd <= startAge) continue;
           const clippedStart = Math.max(bStart, startAge);
           if (bEnd >= selectedTotal - 8 && clippedStart <= selectedTotal + 8) {
             const bHit = selectedTotal >= clippedStart && selectedTotal <= bEnd;
             const bTags = [];
-            if (bHit) bTags.push(`<span class="pill pill-red">Exact Bracket</span>`);
-            if (primaryMarakaSet.has(mdLord) && primaryMarakaSet.has(adLord)) {
-              bTags.push(`<span class="pill pill-red">Double Maraka</span>`);
-            } else if (primaryMarakaSet.has(adLord) || primaryMarakaSet.has(mdLord)) {
-              bTags.push(`<span class="pill pill-amber">Maraka Active</span>`);
-            }
-            if (mdLord === "Rahu" || mdLord === "Ketu" || adLord === "Rahu" || adLord === "Ketu") {
-              bTags.push(`<span class="pill">Nodal</span>`);
-            }
+            if (bHit) bTags.push(`<span class="pill red">Exact Bracket</span>`);
+            if (primaryMarakaSet.has(mdLord) && primaryMarakaSet.has(adLord)) bTags.push(`<span class="pill red">Double Maraka</span>`);
+            else if (primaryMarakaSet.has(adLord) || primaryMarakaSet.has(mdLord)) bTags.push(`<span class="pill amber">Maraka Active</span>`);
+            if (mdLord === "Rahu" || mdLord === "Ketu" || adLord === "Rahu" || adLord === "Ketu") bTags.push(`<span class="pill">Nodal</span>`);
             bhuktiBody.innerHTML += `
               <tr class="${bHit ? "highlight-row" : ""}">
                 <td><strong>${mdLord} / ${adLord}</strong></td>
                 <td>${fmtDate(addYears(birthDateObj, clippedStart))}</td>
                 <td>${fmtDate(addYears(birthDateObj, bEnd))}</td>
                 <td class="num">${clippedStart.toFixed(1)}–${bEnd.toFixed(1)}</td>
-                <td>${bTags.join("") || `<span class="text-xs text-[#6e5d54]">—</span>`}</td>
+                <td>${bTags.join("") || `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
               </tr>`;
           }
         }
         curAge = endAge;
       }
 
-      ["resultCard","jaiminiCard","tableCard","marakaCard","dashaCard"].forEach(id => {
-        document.getElementById(id).classList.remove("hidden");
+      // Shoola Dasha (9-Year Cycles) & Vimshottari Convergence
+      const h1Score = occ1.length * 2 + ([1,4,5,7,9,10].includes(houses[lagnaLord]) ? 1 : 0);
+      const h7Score = occ7.length * 2 + ([1,4,5,7,9,10].includes(houses[lord7]) ? 1 : 0);
+      const startSign = h7Score > h1Score ? signOfHouse(7) : lagnaSign;
+      const startHouseLabel = h7Score > h1Score ? "7th House" : "Lagna (1st)";
+
+      const l2Score = ([1,4,5,7,9,10].includes(houses[lord2]) ? 2 : 0) + (houses[lord2] === 2 || houses[lord2] === 8 ? 1 : 0);
+      const l8Score = ([1,4,5,7,9,10].includes(houses[lord8]) ? 2 : 0) + (houses[lord8] === 2 || houses[lord8] === 8 ? 1 : 0);
+      const rudra = l8Score >= l2Score ? lord8 : lord2;
+      const rudraSign = Math.floor(sid[rudra] / 30);
+
+      document.getElementById("shoolaMeta").textContent =
+        `Starting from ${startHouseLabel} (${SIGNS[startSign]}) · Rudra indicator: ${rudra} (${SIGNS[rudraSign]}). Highlighted rows overlap your selected Ayurdaya bracket (${selectedTotal.toFixed(1)} yrs).`;
+
+      const shoolaBody = document.getElementById("shoolaBody");
+      shoolaBody.innerHTML = "";
+
+      for (let k = 0; k < 12; k++) {
+        const sSign = (startSign + k) % 12;
+        const sStartAge = k * 9;
+        const sEndAge = sStartAge + 9;
+        const overlapsBracket = selectedTotal >= sStartAge && selectedTotal <= sEndAge;
+
+        const overlappingMds = mdRanges.filter(m => m.endAge > sStartAge && m.startAge < sEndAge);
+        const mdText = overlappingMds.map(m => m.mdLord).join(" → ");
+        const hasMarakaMd = overlappingMds.some(m => primaryMarakaSet.has(m.mdLord));
+
+        const flags = [];
+        if (overlapsBracket) flags.push(`<span class="pill red">Bracket Window</span>`);
+        if (sSign === rudraSign) flags.push(`<span class="pill red">Rudra Sign</span>`);
+        if (sSign === signOfHouse(8)) flags.push(`<span class="pill amber">8th from Lagna</span>`);
+        if (sSign === Math.floor(sid.Rahu / 30) || sSign === Math.floor(sid.Ketu / 30)) {
+          flags.push(`<span class="pill">Nodal Axis</span>`);
+        }
+        if (hasMarakaMd && (sSign === rudraSign || sSign === signOfHouse(8))) {
+          flags.push(`<span class="pill red">Convergence</span>`);
+        } else if (hasMarakaMd) {
+          flags.push(`<span class="pill amber">Maraka MD</span>`);
+        }
+
+        shoolaBody.innerHTML += `
+          <tr class="${overlapsBracket ? "highlight-row" : ""}">
+            <td><strong>${SIGNS[sSign]}</strong></td>
+            <td class="num">${sStartAge}–${sEndAge}</td>
+            <td>${fmtDate(addYears(birthDateObj, sStartAge))} – ${fmtDate(addYears(birthDateObj, sEndAge))}</td>
+            <td>${mdText || "—"}</td>
+            <td>${flags.length ? flags.join("") : `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
+          </tr>`;
+      }
+
+      ["resultCard","jaiminiCard","tableCard","marakaCard","dashaCard","shoolaCard"].forEach(id => {
+        document.getElementById(id).style.display = "block";
       });
     }
 
     document.getElementById("calcBtn").addEventListener("click", calculate);
     ["ayurMode","includeNodes"].forEach(id => {
       document.getElementById(id).addEventListener("change", () => {
-        if (calibratedOverride || (document.getElementById("lat").value && document.getElementById("lon").value)) {
-          calculate();
-        }
+        if (document.getElementById("lat").value && document.getElementById("lon").value) calculate();
       });
     });
-
     document.getElementById("downloadBtn").addEventListener("click", () => {
       const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
       const a = document.createElement("a");
@@ -1186,3 +1322,4 @@
   </script>
 </body>
 </html>
+
