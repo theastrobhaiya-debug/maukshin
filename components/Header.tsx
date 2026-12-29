@@ -1,111 +1,114 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
+
+const navLinks = [
+  { href: "/", label: "Home" },
+  { href: "/horoscope", label: "Horoscope" },
+  { href: "/kundali-matching", label: "Kundali Matching" },
+  { href: "/daily-energy", label: "Daily Energy" },
+  { href: "/numerology", label: "Vedic Numerology" },
+  { href: "/numerologyreport", label: "Full Report" },
+  { href: "/name-checker", label: "Name Checker" },
+  { href: "/founder", label: "Founder" },
+];
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
 
-  function closeMenu() {
-    setMenuOpen(false);
-  }
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const closeMenu = () => setMenuOpen(false);
 
   return (
-    <>
-      <head>
-        <link
-          rel="icon"
-          type="image/png"
-          href="/assets/mauksh-logo.jpg"
-        />
-        <link
-          rel="apple-touch-icon"
-          href="/assets/mauksh-logo.jpg"
-        />
-      </head>
+    <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
+      <div className="header-inner">
+        {/* Brand */}
+        <Link href="/" className="brand" onClick={closeMenu}>
+          <img
+            src="/assets/mauksh-logo.jpg"
+            alt="Mauksh"
+            className="brand-logo"
+          />
+          <span className="brand-name">Mauksh</span>
+        </Link>
 
-      <header className="site-header">
+        {/* Desktop Navigation */}
+        <nav className="desktop-nav" aria-label="Main navigation">
+          {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`nav-link ${isActive ? "is-active" : ""}`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-        <div className="header-inner">
-
-          <Link
-            href="/"
-            className="brand"
-            onClick={closeMenu}
-          >
-            <img
-              src="/assets/mauksh-logo.jpg"
-              alt="Mauksh"
-              className="brand-logo"
-            />
-          </Link>
-
+        {/* Right Actions */}
+        <div className="header-actions">
           <a
             href="https://mauksh.com"
-            className="shop-link"
+            className="shop-cta"
             onClick={closeMenu}
-            style={{
-              marginLeft: "70px",
-            }}
           >
-
-            <span>Our Shop</span>
+            Our Shop
           </a>
 
           <button
             type="button"
-            className="menu-button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Open navigation"
+            className={`menu-button ${menuOpen ? "is-open" : ""}`}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={menuOpen}
           >
             <span />
             <span />
             <span />
           </button>
-
         </div>
+      </div>
 
-        <nav
-          className={`main-nav ${
-            menuOpen ? "nav-open" : ""
-          }`}
-        >
-          <Link href="/" onClick={closeMenu}>
-            Home
-          </Link>
-
-          <Link href="/horoscope" onClick={closeMenu}>
-            Horoscope
-          </Link>
-
-  <Link href="/kundali-matching" onClick={closeMenu}>
-            Kundali Matching
-          </Link>
-
-
-  <Link href="/daily-energy" onClick={closeMenu}>
-            Daily Energy Check
-          </Link>
-
-<Link href="/numerology">
-  Vedic Numerology Software
-</Link>
-
-   <Link href="/numerologyreport" onClick={closeMenu}>
-          Full Numeorlogy Report
-          </Link>
-
-          <Link href="/name-checker" onClick={closeMenu}>
-            Name Checker
-          </Link>
-
-          <Link href="/founder" onClick={closeMenu}>
-            Founder
-          </Link>
-        </nav>
-
-      </header>
-    </>
+      {/* Mobile Navigation Drawer */}
+      <nav
+        className={`mobile-nav ${menuOpen ? "nav-open" : ""}`}
+        aria-label="Mobile navigation"
+      >
+        <div className="mobile-nav-inner">
+          {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={closeMenu}
+                className={`mobile-link ${isActive ? "is-active" : ""}`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+          <a
+            href="https://mauksh.com"
+            className="mobile-shop-cta"
+            onClick={closeMenu}
+          >
+            Visit Our Shop →
+          </a>
+        </div>
+      </nav>
+    </header>
   );
 }
