@@ -2,673 +2,498 @@
 
 import { useState } from "react";
 
+type EnergyResult = {
+  percent: number;
+  tag: string;
+  truth: string;
+  energyScore: number;
+  mulank: number;
+  todayNum: number;
+};
+
+const reduceToSingle = (num: number): number => {
+  let value = num;
+  while (value > 9) {
+    value = value
+      .toString()
+      .split("")
+      .reduce((acc, digit) => acc + parseInt(digit, 10), 0);
+  }
+  return value;
+};
+
+const truths: Record<number, string> = {
+  1: "Today calls for leadership. Take initiative and trust your decisions.",
+  2: "Slow down and avoid overthinking. Let things unfold naturally.",
+  3: "Your creative energy is strong today. Express yourself and use it.",
+  4: "Discipline is your power today. Stay organised and focus on what matters.",
+  5: "Change is part of today's energy. Stay flexible instead of resisting it.",
+  6: "Relationships and emotional connections deserve your attention today.",
+  7: "A day for reflection, intuition and inner work. Give yourself some quiet time.",
+  8: "Money, responsibility and karmic lessons may become more prominent today.",
+  9: "Release what no longer serves you and create space for something new.",
+};
+
 export default function DailyEnergyPage() {
   const [dob, setDob] = useState("");
-  const [result, setResult] = useState<{
-    percent: number;
-    tag: string;
-    truth: string;
-    energyScore: number;
-  } | null>(null);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<EnergyResult | null>(null);
 
   const calculateEnergy = () => {
     if (!dob) {
-      alert("Please enter your date of birth.");
+      setError("Please enter your date of birth.");
       return;
     }
 
+    setError("");
     const date = new Date(`${dob}T00:00:00`);
-    const day = date.getDate();
+    const mulank = reduceToSingle(date.getDate());
 
-    // MULANK CALCULATION
-    let mulank = day;
-
-    while (mulank > 9) {
-      mulank = mulank
-        .toString()
-        .split("")
-        .reduce((a, b) => a + parseInt(b), 0);
-    }
-
-    // TODAY ENERGY
     const today = new Date();
+    const todayNum = reduceToSingle(
+      today.getDate() + (today.getMonth() + 1) + today.getFullYear()
+    );
 
-    let todayNum =
-      today.getDate() +
-      (today.getMonth() + 1) +
-      today.getFullYear();
-
-    while (todayNum > 9) {
-      todayNum = todayNum
-        .toString()
-        .split("")
-        .reduce((a, b) => a + parseInt(b), 0);
-    }
-
-    // FINAL ENERGY SCORE
-    let energyScore = mulank + todayNum;
-
-    while (energyScore > 9) {
-      energyScore = energyScore
-        .toString()
-        .split("")
-        .reduce((a, b) => a + parseInt(b), 0);
-    }
-
-    // CONVERT TO %
+    const energyScore = reduceToSingle(mulank + todayNum);
     const percent = Math.round((energyScore / 9) * 100);
 
-    // TAG LOGIC
-    let tag = "";
-
-    if (percent <= 33) {
-      tag = "Low Energy Day";
-    } else if (percent <= 66) {
-      tag = "Balanced Energy";
-    } else {
-      tag = "High Power Day";
-    }
-
-    // MAUKSH TRUTH
-    const truths: Record<number, string> = {
-      1: "Today calls for leadership. Take initiative and trust your decisions.",
-      2: "Slow down and avoid overthinking. Let things unfold naturally.",
-      3: "Your creative energy is strong today. Express yourself and use it.",
-      4: "Discipline is your power today. Stay organised and focus on what matters.",
-      5: "Change is part of today's energy. Stay flexible instead of resisting it.",
-      6: "Relationships and emotional connections deserve your attention today.",
-      7: "A day for reflection, intuition and inner work. Give yourself some quiet time.",
-      8: "Money, responsibility and karmic lessons may become more prominent today.",
-      9: "Release what no longer serves you and create space for something new."
-    };
+    let tag = "High Power Day";
+    if (percent <= 33) tag = "Low Energy Day";
+    else if (percent <= 66) tag = "Balanced Energy";
 
     setResult({
       percent,
       tag,
       truth: truths[energyScore],
-      energyScore
+      energyScore,
+      mulank,
+      todayNum,
     });
   };
 
   return (
-    <main className="energy-page">
-      <section className="energy-container">
-
-        <div className="energy-header">
-          <div className="icon">✦</div>
-
-          <p className="eyebrow">MAUKSH NUMEROLOGY</p>
-
-          <h1>Daily Energy Check</h1>
-
-          <p className="subtitle">
-            Discover what today's energy has in store for you.
-          </p>
+    <main className="mk-e-page">
+      <div className="mk-e-wrap">
+        <div className="mk-e-top">
+          <span className="mk-e-pill">MAUKSH · NUMEROLOGY</span>
         </div>
 
-        <div className="input-section">
+        <h1 className="mk-e-title">Daily Energy Check</h1>
+        <p className="mk-e-sub">
+          See how today’s planetary and numerology rhythm aligns with you.
+        </p>
 
-          <label htmlFor="dob">
-            Date of Birth
+        <section className="mk-e-card">
+          <label htmlFor="mk-dob" className="mk-e-label">
+            DATE OF BIRTH
           </label>
 
-          <input
-            id="dob"
-            type="date"
-            value={dob}
-            onChange={(e) => setDob(e.target.value)}
-          />
+          <div className="mk-e-form-row">
+            <input
+              id="mk-dob"
+              type="date"
+              className="mk-e-input"
+              value={dob}
+              onChange={(e) => {
+                setDob(e.target.value);
+                if (error) setError("");
+              }}
+            />
+            <button
+              type="button"
+              className="mk-e-btn"
+              onClick={calculateEnergy}
+            >
+              Check Energy →
+            </button>
+          </div>
 
-          <button onClick={calculateEnergy}>
-            Check My Energy
-            <span>→</span>
-          </button>
-
-        </div>
+          {error && <p className="mk-e-error">{error}</p>}
+        </section>
 
         {result && (
-          <div className="result-card">
-
-            <div className="result-label">
-              YOUR DAILY ENERGY
-            </div>
-
-            <div className="energy-score">
-              {result.percent}%
-            </div>
-
-            <div className="progress-wrapper">
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{ width: `${result.percent}%` }}
-                />
-              </div>
-
-              <div className="progress-labels">
-                <span>Low</span>
-                <span>Balanced</span>
-                <span>High</span>
-              </div>
-            </div>
-
-            <div className="tag">
-              {result.tag}
-            </div>
-
-            <div className="truth-card">
-              <div className="truth-icon">✦</div>
-
+          <section className="mk-e-card mk-e-result">
+            <div className="mk-e-res-head">
               <div>
-                <div className="truth-title">
-                  Today's Insight
-                </div>
+                <span className="mk-e-res-label">TODAY’S ENERGY</span>
+                <div className="mk-e-score">{result.percent}%</div>
+              </div>
+              <span className="mk-e-tag">{result.tag}</span>
+            </div>
 
-                <p>
-                  {result.truth}
-                </p>
+            <div className="mk-e-track" aria-hidden="true">
+              <div
+                className="mk-e-fill"
+                style={{ width: `${result.percent}%` }}
+              />
+            </div>
+            <div className="mk-e-scale">
+              <span>Low</span>
+              <span>Balanced</span>
+              <span>High</span>
+            </div>
+
+            <div className="mk-e-stats">
+              <div className="mk-e-stat">
+                <span>Mulank</span>
+                <strong>{result.mulank}</strong>
+              </div>
+              <div className="mk-e-stat">
+                <span>Today</span>
+                <strong>{result.todayNum}</strong>
+              </div>
+              <div className="mk-e-stat">
+                <span>Energy No.</span>
+                <strong>{result.energyScore}</strong>
               </div>
             </div>
 
-            <div className="product-card">
-
-              <div className="product-icon">
-                ✨
-              </div>
-
-              <div className="product-content">
-                <strong>
-                  Want to support your energy?
-                </strong>
-
-                <p>
-                  Explore Mauksh Healing Tools designed
-                  to help you work with your energy.
-                </p>
-
-                <a href="/collections/all">
-                  Explore Healing Tools →
-                </a>
-              </div>
-
+            <div className="mk-e-insight">
+              <span className="mk-e-insight-label">TODAY’S INSIGHT</span>
+              <p>{result.truth}</p>
             </div>
 
-          </div>
+            <div className="mk-e-shop-row">
+              <div>
+                <strong>Support your energy</strong>
+                <p>Explore Mauksh crystal and wellness tools.</p>
+              </div>
+              <a
+                href="https://mauksh.com/collections/all"
+                className="mk-e-shop-link"
+              >
+                Explore →
+              </a>
+            </div>
+          </section>
         )}
 
-      </section>
-
-      <section className="information-section">
-
-        <div className="info-inner">
-
-          <p className="info-eyebrow">
-            UNDERSTAND YOUR DAY
-          </p>
-
-          <h2>
-            What is the Daily Energy Check?
-          </h2>
-
-          <p>
-            Your daily energy can influence the way you approach
-            work, relationships, decisions and personal growth.
-            The Mauksh Daily Energy Check uses numerology to give
-            you a simple view of the overall energy surrounding
-            your day.
-          </p>
-
-          <p>
-            Based on your date of birth and the energy of the
-            current day, the tool creates a simple energy score
-            and provides practical guidance for how you can
-            work with that energy.
-          </p>
-
-          <div className="info-grid">
-
-            <div className="info-box">
-              <span>01</span>
-              <h3>Understand</h3>
-              <p>
-                Get a quick perspective on the energy of your day.
-              </p>
-            </div>
-
-            <div className="info-box">
-              <span>02</span>
-              <h3>Align</h3>
-              <p>
-                Understand whether the day supports action,
-                planning, communication or reflection.
-              </p>
-            </div>
-
-            <div className="info-box">
-              <span>03</span>
-              <h3>Act Smarter</h3>
-              <p>
-                Use the insight as a simple guide for navigating
-                your day with greater awareness.
-              </p>
-            </div>
-
+        <section className="mk-e-info">
+          <div className="mk-e-info-item">
+            <span>01</span>
+            <h3>Understand</h3>
+            <p>Quick view of the numerology tone shaping your day.</p>
           </div>
-
-          <p className="closing-text">
-            Check your energy each day and stay aware,
-            balanced and aligned with the changing rhythms
-            around you.
-          </p>
-
-        </div>
-
-      </section>
+          <div className="mk-e-info-item">
+            <span>02</span>
+            <h3>Align</h3>
+            <p>Know whether to act, plan, communicate, or rest.</p>
+          </div>
+          <div className="mk-e-info-item">
+            <span>03</span>
+            <h3>Act Smarter</h3>
+            <p>Navigate decisions with grounded self-awareness.</p>
+          </div>
+        </section>
+      </div>
 
       <style jsx>{`
-
-        * {
-          box-sizing: border-box;
-        }
-
-        .energy-page {
+        .mk-e-page {
           min-height: 100vh;
-          background:
-            radial-gradient(
-              circle at top,
-              rgba(255, 215, 120, 0.25),
-              transparent 35%
-            ),
-            #fffdf8;
-          color: #29251e;
-          font-family:
-            Inter,
-            -apple-system,
-            BlinkMacSystemFont,
-            "Segoe UI",
-            sans-serif;
-          padding-bottom: 80px;
+          background: #fcf9f2;
+          color: #261d12;
+          padding: 28px 16px 64px;
         }
 
-        .energy-container {
-          width: min(680px, calc(100% - 32px));
+        .mk-e-wrap {
+          max-width: 720px;
           margin: 0 auto;
-          padding: 60px 0 20px;
         }
 
-        .energy-header {
-          text-align: center;
-          margin-bottom: 36px;
+        .mk-e-top {
+          margin-bottom: 10px;
         }
 
-        .icon {
-          width: 46px;
-          height: 46px;
-          margin: 0 auto 18px;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(
-            135deg,
-            #f6c453,
-            #e7a927
-          );
-          color: white;
-          font-size: 21px;
-          box-shadow:
-            0 8px 25px rgba(210, 158, 40, 0.25);
-        }
-
-        .eyebrow,
-        .info-eyebrow {
-          margin: 0 0 8px;
+        .mk-e-pill {
+          display: inline-block;
+          padding: 5px 12px;
+          border-radius: 999px;
+          background: #f5e6be;
+          color: #8a5a00;
           font-size: 11px;
           font-weight: 700;
-          letter-spacing: 2px;
-          color: #a47720;
+          letter-spacing: 0.12em;
         }
 
-        h1 {
+        .mk-e-title {
           margin: 0;
-          font-size: clamp(32px, 7vw, 48px);
-          line-height: 1.05;
-          letter-spacing: -1.5px;
-          font-weight: 750;
+          font-size: clamp(28px, 4vw, 38px);
+          font-weight: 700;
+          color: #1f170e;
+          letter-spacing: -0.02em;
         }
 
-        .subtitle {
-          margin: 14px auto 0;
-          max-width: 460px;
-          font-size: 15px;
-          line-height: 1.6;
-          color: #777066;
+        .mk-e-sub {
+          margin: 6px 0 22px;
+          font-size: 14px;
+          color: #6f5e44;
         }
 
-        .input-section {
-          background: rgba(255, 255, 255, 0.9);
-          border: 1px solid #eadfca;
-          border-radius: 24px;
-          padding: 25px;
-          box-shadow:
-            0 15px 45px rgba(70, 54, 20, 0.07);
+        .mk-e-card {
+          background: #ffffff;
+          border: 1px solid #e6d5ad;
+          border-radius: 18px;
+          padding: 22px;
+          box-shadow: 0 8px 24px rgba(120, 82, 16, 0.05);
         }
 
-        label {
+        .mk-e-label {
           display: block;
-          margin-bottom: 9px;
-          font-size: 13px;
-          font-weight: 650;
-          color: #4b453b;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #8a5a00;
+          margin-bottom: 8px;
         }
 
-        input {
-          width: 100%;
-          height: 52px;
-          padding: 0 15px;
-          border: 1px solid #ddd2bd;
-          border-radius: 13px;
+        .mk-e-form-row {
+          display: flex;
+          gap: 10px;
+        }
+
+        .mk-e-input {
+          flex: 1;
+          height: 46px;
+          padding: 0 14px;
+          border-radius: 12px;
+          border: 1px solid #e4cfa3;
           background: #fff;
-          color: #302c25;
+          color: #261d12;
           font-size: 15px;
           font-family: inherit;
           outline: none;
-          transition: 0.2s ease;
-          appearance: auto;
         }
 
-        input:focus {
-          border-color: #d5a62e;
-          box-shadow:
-            0 0 0 3px rgba(213, 166, 46, 0.12);
+        .mk-e-input:focus {
+          border-color: #b87d14;
+          box-shadow: 0 0 0 3px rgba(184, 125, 20, 0.12);
         }
 
-        button {
-          width: 100%;
-          height: 52px;
-          margin-top: 13px;
+        .mk-e-btn {
+          height: 46px;
+          padding: 0 20px;
           border: none;
-          border-radius: 13px;
-          background:
-            linear-gradient(
-              135deg,
-              #eab83f,
-              #c99118
-            );
-          color: white;
-          font-size: 15px;
-          font-weight: 700;
+          border-radius: 12px;
+          background: #b87d14;
+          color: #ffffff;
+          font-size: 14px;
+          font-weight: 600;
           font-family: inherit;
           cursor: pointer;
-          box-shadow:
-            0 9px 22px rgba(180, 130, 25, 0.2);
-          transition:
-            transform 0.2s ease,
-            box-shadow 0.2s ease;
+          white-space: nowrap;
+          transition: background 0.15s ease;
         }
 
-        button:hover {
-          transform: translateY(-1px);
-          box-shadow:
-            0 12px 28px rgba(180, 130, 25, 0.27);
+        .mk-e-btn:hover {
+          background: #9e6808;
         }
 
-        button span {
-          margin-left: 8px;
-          font-size: 17px;
+        .mk-e-error {
+          margin: 10px 0 0;
+          font-size: 13px;
+          color: #b42318;
         }
 
-        .result-card {
-          margin-top: 20px;
-          padding: 30px;
-          border-radius: 24px;
-          background: #fff;
-          border: 1px solid #eadfca;
-          box-shadow:
-            0 15px 45px rgba(70, 54, 20, 0.08);
-          animation: fadeIn 0.45s ease;
+        .mk-e-result {
+          margin-top: 16px;
         }
 
-        .result-label {
-          text-align: center;
-          font-size: 10px;
-          font-weight: 750;
-          letter-spacing: 2px;
-          color: #a47720;
+        .mk-e-res-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
         }
 
-        .energy-score {
-          text-align: center;
-          margin-top: 5px;
-          font-size: 54px;
-          line-height: 1.1;
+        .mk-e-res-label {
+          display: block;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #8a5a00;
+        }
+
+        .mk-e-score {
+          font-size: 46px;
           font-weight: 800;
-          letter-spacing: -2px;
-          color: #a87513;
+          line-height: 1.08;
+          letter-spacing: -0.03em;
+          color: #1f170e;
+          margin-top: 2px;
         }
 
-        .progress-wrapper {
-          margin-top: 18px;
+        .mk-e-tag {
+          padding: 6px 12px;
+          border-radius: 999px;
+          background: #fbf2da;
+          border: 1px solid #ebd7a8;
+          color: #8a5a00;
+          font-size: 12px;
+          font-weight: 600;
+          white-space: nowrap;
         }
 
-        .progress-track {
+        .mk-e-track {
+          margin-top: 16px;
           width: 100%;
-          height: 10px;
-          border-radius: 20px;
-          background: #f0e6ce;
+          height: 9px;
+          border-radius: 999px;
+          background: #f2e7cd;
           overflow: hidden;
         }
 
-        .progress-fill {
+        .mk-e-fill {
           height: 100%;
-          border-radius: 20px;
-          background:
-            linear-gradient(
-              90deg,
-              #e8bd50,
-              #a96e0d
-            );
-          transition: width 0.7s ease;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #e0ac41, #b87d14);
+          transition: width 0.55s ease;
         }
 
-        .progress-labels {
+        .mk-e-scale {
           display: flex;
           justify-content: space-between;
-          margin-top: 7px;
-          font-size: 10px;
-          color: #9a9184;
+          margin-top: 6px;
+          font-size: 11px;
+          color: #8e7b5c;
         }
 
-        .tag {
-          width: fit-content;
-          margin: 19px auto 0;
-          padding: 7px 14px;
-          border-radius: 50px;
-          background: #fff5d8;
-          color: #966811;
-          font-size: 12px;
-          font-weight: 700;
+        .mk-e-stats {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 10px;
+          margin-top: 18px;
         }
 
-        .truth-card {
-          display: flex;
-          gap: 13px;
-          margin-top: 22px;
-          padding: 18px;
-          border-radius: 16px;
-          background: #fff9eb;
-          border: 1px solid #f1e3bf;
-        }
-
-        .truth-icon {
-          flex-shrink: 0;
-          width: 30px;
-          height: 30px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 50%;
-          background: #f3c34f;
-          color: white;
-          font-size: 13px;
-        }
-
-        .truth-title {
-          margin-bottom: 4px;
-          font-size: 12px;
-          font-weight: 750;
-          color: #8c6418;
-          text-transform: uppercase;
-          letter-spacing: 0.7px;
-        }
-
-        .truth-card p {
-          margin: 0;
-          font-size: 14px;
-          line-height: 1.55;
-          color: #625a4d;
-        }
-
-        .product-card {
-          display: flex;
-          gap: 15px;
-          margin-top: 14px;
-          padding: 18px;
-          border-radius: 16px;
-          background: #fdf8ed;
-          border: 1px solid #eee0c1;
-        }
-
-        .product-icon {
-          flex-shrink: 0;
-          font-size: 24px;
-        }
-
-        .product-content strong {
-          display: block;
-          font-size: 14px;
-          color: #403a30;
-        }
-
-        .product-content p {
-          margin: 5px 0 9px;
-          font-size: 12px;
-          line-height: 1.5;
-          color: #777064;
-        }
-
-        .product-content a {
-          color: #a36f12;
-          font-size: 12px;
-          font-weight: 750;
-          text-decoration: none;
-        }
-
-        .product-content a:hover {
-          text-decoration: underline;
-        }
-
-        .information-section {
-          margin-top: 55px;
-          border-top: 1px solid #eee5d5;
-          padding-top: 55px;
-        }
-
-        .info-inner {
-          width: min(900px, calc(100% - 32px));
-          margin: 0 auto;
+        .mk-e-stat {
+          padding: 12px;
+          border-radius: 12px;
+          background: #fcf9f2;
+          border: 1px solid #f0e4c6;
           text-align: center;
         }
 
-        .info-inner h2 {
-          margin: 0 auto 17px;
-          font-size: clamp(25px, 5vw, 34px);
-          letter-spacing: -0.7px;
+        .mk-e-stat span {
+          display: block;
+          font-size: 11px;
+          color: #7c6a4d;
         }
 
-        .info-inner > p:not(.info-eyebrow):not(.closing-text) {
-          max-width: 680px;
-          margin: 0 auto 14px;
-          color: #71695d;
+        .mk-e-stat strong {
+          display: block;
+          margin-top: 2px;
+          font-size: 20px;
+          color: #1f170e;
+        }
+
+        .mk-e-insight {
+          margin-top: 18px;
+          padding: 16px;
+          border-radius: 12px;
+          background: #fbf2da;
+          border-left: 3px solid #b87d14;
+        }
+
+        .mk-e-insight-label {
+          display: block;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          color: #8a5a00;
+          margin-bottom: 5px;
+        }
+
+        .mk-e-insight p {
+          margin: 0;
+          font-size: 15px;
+          line-height: 1.65;
+          color: #2b2011;
+        }
+
+        .mk-e-shop-row {
+          margin-top: 14px;
+          padding-top: 14px;
+          border-top: 1px solid #f2e7cd;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+
+        .mk-e-shop-row strong {
+          display: block;
           font-size: 14px;
-          line-height: 1.75;
+          color: #1f170e;
         }
 
-        .info-grid {
+        .mk-e-shop-row p {
+          margin: 2px 0 0;
+          font-size: 12.5px;
+          color: #7c6a4d;
+        }
+
+        .mk-e-shop-link {
+          font-size: 13px;
+          font-weight: 600;
+          color: #9e6808;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+
+        .mk-e-shop-link:hover {
+          text-decoration: underline;
+        }
+
+        .mk-e-info {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
-          gap: 14px;
-          margin-top: 35px;
-          text-align: left;
+          gap: 12px;
+          margin-top: 20px;
         }
 
-        .info-box {
-          padding: 21px;
-          border-radius: 17px;
-          background: white;
-          border: 1px solid #ebe2d1;
+        .mk-e-info-item {
+          background: #ffffff;
+          border: 1px solid #ece0c4;
+          border-radius: 14px;
+          padding: 16px;
         }
 
-        .info-box span {
-          font-size: 10px;
-          font-weight: 750;
-          color: #b18425;
-          letter-spacing: 1px;
+        .mk-e-info-item span {
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #b87d14;
+          letter-spacing: 0.1em;
         }
 
-        .info-box h3 {
-          margin: 10px 0 6px;
-          font-size: 16px;
+        .mk-e-info-item h3 {
+          margin: 6px 0 4px;
+          font-size: 15px;
+          color: #1f170e;
         }
 
-        .info-box p {
+        .mk-e-info-item p {
           margin: 0;
-          font-size: 12px;
-          line-height: 1.6;
-          color: #777064;
+          font-size: 12.5px;
+          line-height: 1.55;
+          color: #6f5e44;
         }
 
-        .closing-text {
-          margin: 30px auto 0;
-          max-width: 600px;
-          font-size: 13px;
-          line-height: 1.7;
-          color: #8b806e;
-        }
-
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
+        @media (max-width: 600px) {
+          .mk-e-form-row {
+            flex-direction: column;
           }
 
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @media (max-width: 650px) {
-
-          .energy-container {
-            padding-top: 38px;
+          .mk-e-btn {
+            width: 100%;
           }
 
-          .input-section,
-          .result-card {
-            padding: 21px;
-          }
-
-          .info-grid {
+          .mk-e-info {
             grid-template-columns: 1fr;
           }
 
-          .product-card {
-            align-items: flex-start;
+          .mk-e-card {
+            padding: 18px;
           }
-
         }
-
       `}</style>
     </main>
   );
