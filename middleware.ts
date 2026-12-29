@@ -5,17 +5,29 @@ export const config = {
 };
 
 export function middleware(req: NextRequest) {
-  const authHeader = req.headers.get('authorization');
+  const userEnv = process.env.PINDA_USER?.trim();
+  const passEnv = process.env.PINDA_PASSWORD?.trim();
 
-  if (authHeader) {
-    const base64 = authHeader.split(' ')[1];
-    const [user, pass] = atob(base64).split(':');
+  if (!userEnv || !passEnv) {
+    return new NextResponse('Auth env vars missing', { status: 500 });
+  }
 
-    if (
-      user === process.env.PINDA_USER &&
-      pass === process.env.PINDA_PASSWORD
-    ) {
-      return NextResponse.next();
+  const authHeader = req.headers.get('authorization') || '';
+  const [scheme, encoded] = authHeader.split(' ');
+
+  if (scheme === 'Basic' && encoded) {
+    try {
+      const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+      const colonIdx = decoded.indexOf(':');
+      if (colonIdx !== -1) {
+        const user = decoded.slice(0, colonIdx);
+        const pass = decoded.slice(colonIdx + 1);
+        if (user === userEnv && pass === passEnv) {
+          return NextResponse.next();
+        }
+      }
+    } catch {
+      // Fall through to 401
     }
   }
 
