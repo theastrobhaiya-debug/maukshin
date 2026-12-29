@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Pindayu Calculator — Mauksh Private</title>
+  <style>
+    :root {
+      --bg: #fcf9f2;
+      --surface: #ffffff;
+      --border: #e6d5ad;
+      --text: #2c221e;
+      --muted: #6b5a52;
+      --accent: #b87d14;
+      --accent-hover: #9c6910;
+      --gold-soft: #f7ecd2;
+      --danger: #a33b2e;
+      --ok: #2e6b4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      margin: 0 0 6px;
+      font-weight: 600;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      align-items: center;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button:hover { background: var(--gold-soft); }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } }
+    .score {
+      font-family: Georgia, serif;
+      font-size: 40px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .score small {
+      font-family: system-ui, sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .bar-wrap {
+      margin-top: 10px;
+      background: var(--gold-soft);
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #d99a26, var(--accent));
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--gold-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-right: 4px;
+      margin-top: 4px;
+    }
+    .pill.red { background: #fbeae8; border-color: #e6b8b3; color: var(--danger); }
+    .pill.green { background: #e8f4ee; border-color: #b7dcc8; color: var(--ok); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #f0e6cc;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .scroll { overflow-x: auto; }
+    details { margin-top: 10px; }
+    summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .right { margin-left: auto; }
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .card { border-color: #ddd; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Mauksh Private</div>
+      <h1>Pindayu Calculator</h1>
+      <p>Classical Ayurdaya estimation with automatic sidereal longitudes, Harana reductions, and Lagna strength.</p>
+    </header>
+
+    <section class="card">
+      <div class="grid">
+        <div>
+          <label for="dob">Date of Birth</label>
+          <input type="date" id="dob" value="1995-08-15" />
+        </div>
+        <div>
+          <label for="tob">Time of Birth (24h)</label>
+          <input type="time" id="tob" step="60" value="10:30" />
+        </div>
+        <div>
+          <label for="city">City Preset</label>
+          <select id="city"></select>
+        </div>
+        <div>
+          <label for="mode">Harana Rule</label>
+          <select id="mode">
+            <option value="steepest">Steepest Single Harana</option>
+            <option value="cumulative">Cumulative Haranas</option>
+          </select>
+        </div>
+      </div>
+
+      <details>
+        <summary>Coordinates & UTC Offset</summary>
+        <div class="grid" style="margin-top:10px;">
+          <div>
+            <label for="lat">Latitude (°N)</label>
+            <input type="number" id="lat" step="0.0001" value="28.6139" />
+          </div>
+          <div>
+            <label for="lon">Longitude (°E)</label>
+            <input type="number" id="lon" step="0.0001" value="77.2090" />
+          </div>
+          <div>
+            <label for="tz">UTC Offset (hrs)</label>
+            <input type="number" id="tz" step="0.25" value="5.5" />
+          </div>
+        </div>
+      </details>
+
+      <div class="btn-row no-print">
+        <button class="primary" id="calcBtn">Calculate Pindayu</button>
+        <button onclick="window.print()">Save / Print PDF</button>
+        <button id="downloadBtn">Save HTML Copy</button>
+      </div>
+    </section>
+
+    <section class="card" id="resultCard" style="display:none;">
+      <div class="hero">
+        <div>
+          <div class="muted" id="bracketLabel">Longevity Bracket</div>
+          <div class="score" id="finalScore">— <small>years</small></div>
+          <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+          <div class="bar-labels">
+            <span>0</span>
+            <span>Alpayu (32)</span>
+            <span>Madhyayu (70)</span>
+            <span>Purnayu (100+)</span>
+          </div>
+        </div>
+        <div>
+          <div class="muted"><strong>Lagna Strength (Auto):</strong> <span id="lagnaStrengthText">—</span></div>
+          <div id="lagnaFactors" style="margin-top:4px;"></div>
+          <div class="muted" style="margin-top:10px;">
+            Raw Sum: <strong id="rawSum">—</strong> yrs ·
+            Lagnayu: <strong id="lagnayuVal">—</strong> yrs
+          </div>
+          <div class="muted" id="astroMeta" style="margin-top:4px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="tableCard" style="display:none;">
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Body</th>
+              <th>Sign & Degree</th>
+              <th class="num">House</th>
+              <th class="num">Raw Yrs</th>
+              <th>Harana / Flags</th>
+              <th class="num">Net Yrs</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:12px;">
+        * Approximate client-side mean/keplerian sidereal longitudes (Lahiri Ayanamsa). Classical Ayurdaya is a sensitive theoretical baseline—do not read raw totals as a literal date.
+      </p>
+    </section>
+  </div>
+
+  <script>
+    const SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+    const SIGN_LORDS = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
+
+    const CITIES = [
+      { name: "New Delhi, IN", lat: 28.6139, lon: 77.2090, tz: 5.5 },
+      { name: "Mumbai, IN", lat: 19.0760, lon: 72.8777, tz: 5.5 },
+      { name: "Bengaluru, IN", lat: 12.9716, lon: 77.5946, tz: 5.5 },
+      { name: "Kolkata, IN", lat: 22.5726, lon: 88.3639, tz: 5.5 },
+      { name: "Chennai, IN", lat: 13.0827, lon: 80.2707, tz: 5.5 },
+      { name: "Jaipur, IN", lat: 26.9124, lon: 75.7873, tz: 5.5 },
+      { name: "Lucknow, IN", lat: 26.8467, lon: 80.9462, tz: 5.5 },
+      { name: "Dehradun, IN", lat: 30.3165, lon: 78.0322, tz: 5.5 },
+      { name: "Rudrapur, IN", lat: 28.9790, lon: 79.3999, tz: 5.5 },
+      { name: "Hyderabad, IN", lat: 17.3850, lon: 78.4867, tz: 5.5 },
+      { name: "Pune, IN", lat: 18.5204, lon: 73.8567, tz: 5.5 },
+      { name: "Ahmedabad, IN", lat: 23.0225, lon: 72.5714, tz: 5.5 },
+      { name: "London, UK", lat: 51.5072, lon: -0.1276, tz: 0 },
+      { name: "New York, USA", lat: 40.7128, lon: -74.0060, tz: -5 },
+      { name: "Dubai, UAE", lat: 25.2048, lon: 55.2708, tz: 4 }
+    ];
+
+    const PARAMAYU = { Sun:19, Moon:25, Mars:15, Mercury:12, Jupiter:15, Venus:21, Saturn:20 };
+    const DEBIL = { Sun:190, Moon:213, Mars:118, Mercury:345, Jupiter:275, Venus:177, Saturn:20 };
+    const COMBUST_ORB = { Moon:12, Mars:17, Mercury:14, Jupiter:11, Venus:10, Saturn:15 };
+    const ENEMIES = {
+      Sun: ["Venus","Saturn"],
+      Moon: [],
+      Mars: ["Mercury"],
+      Mercury: ["Moon"],
+      Jupiter: ["Mercury","Venus"],
+      Venus: ["Sun","Moon"],
+      Saturn: ["Sun","Moon","Mars"]
+    };
+
+    const citySel = document.getElementById("city");
+    CITIES.forEach((c, i) => {
+      const o = document.createElement("option");
+      o.value = i; o.textContent = c.name;
+      citySel.appendChild(o);
+    });
+    citySel.addEventListener("change", () => {
+      const c = CITIES[citySel.value];
+      document.getElementById("lat").value = c.lat;
+      document.getElementById("lon").value = c.lon;
+      document.getElementById("tz").value = c.tz;
+    });
+
+    const norm = (x) => ((x % 360) + 360) % 360;
+    const d2r = Math.PI / 180;
+    const r2d = 180 / Math.PI;
+
+    function julianDay(y, m, d, utHours) {
+      if (m <= 2) { y -= 1; m += 12; }
+      const A = Math.floor(y / 100);
+      const B = 2 - A + Math.floor(A / 4);
+      return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + utHours / 24 + B - 1524.5;
+    }
+
+    function lahiriAyanamsa(jd) {
+      const t = (jd - 2451545.0) / 36525;
+      return 23.8531 + 1.396971 * t + 0.0003086 * t * t;
+    }
+
+    function sunLon(d) {
+      const w = 282.9404 + 4.70935e-5 * d;
+      const e = 0.016709 - 1.151e-9 * d;
+      const M = norm(356.0470 + 0.9856002585 * d);
+      const E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
+      const xv = Math.cos(E * d2r) - e;
+      const yv = Math.sqrt(1 - e * e) * Math.sin(E * d2r);
+      return { lon: norm(Math.atan2(yv, xv) * r2d + w), r: Math.hypot(xv, yv), x: Math.cos(Math.atan2(yv, xv) + w * d2r) * Math.hypot(xv, yv), y: Math.sin(Math.atan2(yv, xv) + w * d2r) * Math.hypot(xv, yv) };
+    }
+
+    function moonLon(d) {
+      const N = norm(125.1228 - 0.0529538083 * d);
+      const i = 5.1454;
+      const w = norm(318.0634 + 0.1643573223 * d);
+      const a = 60.2666;
+      const e = 0.054900;
+      const M = norm(115.3654 + 13.0649929509 * d);
+      let E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
+      const xv = a * (Math.cos(E * d2r) - e);
+      const yv = a * Math.sqrt(1 - e * e) * Math.sin(E * d2r);
+      const v = Math.atan2(yv, xv) * r2d;
+      const r = Math.hypot(xv, yv);
+      const xh = r * (Math.cos(N * d2r) * Math.cos((v + w) * d2r) - Math.sin(N * d2r) * Math.sin((v + w) * d2r) * Math.cos(i * d2r));
+      const yh = r * (Math.sin(N * d2r) * Math.cos((v + w) * d2r) + Math.cos(N * d2r) * Math.sin((v + w) * d2r) * Math.cos(i * d2r));
+      return norm(Math.atan2(yh, xh) * r2d);
+    }
+
+    function geoPlanetLon(d, el, sunPos) {
+      const N = norm(el.N0 + el.N1 * d) * d2r;
+      const i = (el.i0 + el.i1 * d) * d2r;
+      const w = norm(el.w0 + el.w1 * d) * d2r;
+      const a = el.a;
+      const e = el.e0 + el.e1 * d;
+      const M = norm(el.M0 + el.M1 * d);
+      let E = M + e * r2d * Math.sin(M * d2r) * (1 + e * Math.cos(M * d2r));
+      for (let k = 0; k < 3; k++) {
+        E = E - (E - e * r2d * Math.sin(E * d2r) - M) / (1 - e * Math.cos(E * d2r));
+      }
+      const xv = a * (Math.cos(E * d2r) - e);
+      const yv = a * Math.sqrt(1 - e * e) * Math.sin(E * d2r);
+      const v = Math.atan2(yv, xv);
+      const r = Math.hypot(xv, yv);
+      const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(i));
+      const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(i));
+      return norm(Math.atan2(yh + sunPos.y, xh + sunPos.x) * r2d);
+    }
+
+    const PLANET_ELS = {
+      Mercury: { N0:48.3313, N1:3.24587e-5, i0:7.0047, i1:5e-8, w0:29.1241, w1:1.01444e-5, a:0.387098, e0:0.205635, e1:5.59e-10, M0:168.6562, M1:4.0923344368 },
+      Venus:   { N0:76.6799, N1:2.46590e-5, i0:3.3946, i1:2.75e-8, w0:54.8910, w1:1.38374e-5, a:0.723330, e0:0.006773, e1:-1.302e-9, M0:48.0052, M1:1.6021302244 },
+      Mars:    { N0:49.5574, N1:2.11081e-5, i0:1.8497, i1:-1.78e-8, w0:286.5016, w1:2.92961e-5, a:1.523688, e0:0.093405, e1:2.516e-9, M0:18.6021, M1:0.5240207766 },
+      Jupiter: { N0:100.4542, N1:2.76854e-5, i0:1.3030, i1:-1.557e-7, w0:273.8777, w1:1.64505e-5, a:5.20256, e0:0.048498, e1:4.469e-9, M0:19.8950, M1:0.0830853001 },
+      Saturn:  { N0:113.6634, N1:2.38980e-5, i0:2.4886, i1:-1.081e-7, w0:339.3939, w1:2.97661e-5, a:9.55475, e0:0.055546, e1:-9.499e-9, M0:316.9670, M1:0.0334442282 }
+    };
+
+    function computeAsc(jd, lat, lon) {
+      const T = (jd - 2451545.0) / 36525;
+      const gmst = norm(280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T);
+      const lst = norm(gmst + lon) * d2r;
+      const eps = (23.439291 - 0.0130042 * T) * d2r;
+      const y = Math.cos(lst);
+      const x = -Math.sin(lst) * Math.cos(eps) - Math.tan(lat * d2r) * Math.sin(eps);
+      return norm(Math.atan2(y, x) * r2d);
+    }
+
+    function fmtLon(lon) {
+      const s = Math.floor(lon / 30);
+      const deg = Math.floor(lon % 30);
+      const min = Math.floor(((lon % 30) - deg) * 60);
+      return `${SIGNS[s]} ${String(deg).padStart(2,"0")}°${String(min).padStart(2,"0")}'`;
+    }
+
+    function shortestArc(a, b) {
+      const diff = Math.abs(norm(a - b));
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    function calculate() {
+      const [y, m, d] = document.getElementById("dob").value.split("-").map(Number);
+      const [hh, mm] = document.getElementById("tob").value.split(":").map(Number);
+      const lat = parseFloat(document.getElementById("lat").value);
+      const lon = parseFloat(document.getElementById("lon").value);
+      const tz = parseFloat(document.getElementById("tz").value);
+      const mode = document.getElementById("mode").value;
+
+      const utHours = hh + mm / 60 - tz;
+      const jd = julianDay(y, m, d, utHours);
+      const ayan = lahiriAyanamsa(jd);
+      const d2000 = jd - 2451543.5;
+
+      const sPos = sunLon(d2000);
+      const sPosNext = sunLon(d2000 + 1);
+      const trop = {
+        Sun: sPos.lon,
+        Moon: moonLon(d2000),
+        Mercury: geoPlanetLon(d2000, PLANET_ELS.Mercury, sPos),
+        Venus: geoPlanetLon(d2000, PLANET_ELS.Venus, sPos),
+        Mars: geoPlanetLon(d2000, PLANET_ELS.Mars, sPos),
+        Jupiter: geoPlanetLon(d2000, PLANET_ELS.Jupiter, sPos),
+        Saturn: geoPlanetLon(d2000, PLANET_ELS.Saturn, sPos)
+      };
+      const tropNext = {
+        Mercury: geoPlanetLon(d2000 + 1, PLANET_ELS.Mercury, sPosNext),
+        Venus: geoPlanetLon(d2000 + 1, PLANET_ELS.Venus, sPosNext),
+        Mars: geoPlanetLon(d2000 + 1, PLANET_ELS.Mars, sPosNext),
+        Jupiter: geoPlanetLon(d2000 + 1, PLANET_ELS.Jupiter, sPosNext),
+        Saturn: geoPlanetLon(d2000 + 1, PLANET_ELS.Saturn, sPosNext)
+      };
+
+      const sid = {};
+      Object.keys(trop).forEach(p => sid[p] = norm(trop[p] - ayan));
+      const lagnaSid = norm(computeAsc(jd, lat, lon) - ayan);
+      const lagnaSign = Math.floor(lagnaSid / 30);
+
+      // Moon phase check for benefic/malefic
+      const moonSunArc = norm(sid.Moon - sid.Sun);
+      const moonIsBenefic = moonSunArc > 72 && moonSunArc < 288;
+      const isMalefic = (p) => p === "Sun" || p === "Mars" || p === "Saturn" || (p === "Moon" && !moonIsBenefic);
+
+      const houses = {};
+      Object.keys(sid).forEach(p => {
+        const ps = Math.floor(sid[p] / 30);
+        houses[p] = ((ps - lagnaSign + 12) % 12) + 1;
+      });
+
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = "";
+      let rawSum = 0, netSum = 0;
+
+      ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn"].forEach(p => {
+        const pLon = sid[p];
+        const pSign = Math.floor(pLon / 30);
+        const h = houses[p];
+        const arc = shortestArc(pLon, DEBIL[p]);
+        const raw = PARAMAYU[p] * (0.5 + arc / 360);
+        rawSum += raw;
+
+        const isRetro = (p !== "Sun" && p !== "Moon") && (((tropNext[p] - trop[p] + 540) % 360) - 180 < 0);
+        const isCombust = (p !== "Sun") && shortestArc(pLon, sid.Sun) <= COMBUST_ORB[p];
+        const inEnemy = ENEMIES[p].includes(SIGN_LORDS[pSign]);
+
+        const cuts = [];
+        const flags = [];
+        if (isRetro) flags.push(`<span class="pill green">Retrograde</span>`);
+
+        if (h >= 7 && h <= 12) {
+          const denom = 13 - h;
+          const r = isMalefic(p) ? (1 / denom) : (1 / (2 * denom));
+          cuts.push({ name: `Chakrapata (H${h})`, r });
+        }
+        if (isCombust) {
+          if (p === "Venus" || p === "Saturn") {
+            flags.push(`<span class="pill">Combust (Exempt)</span>`);
+          } else {
+            cuts.push({ name: "Combust (1/2)", r: 0.5 });
+          }
+        }
+        if (inEnemy) {
+          if (isRetro) {
+            flags.push(`<span class="pill">Enemy (Retro Exempt)</span>`);
+          } else {
+            cuts.push({ name: "Enemy Sign (1/3)", r: 1 / 3 });
+          }
+        }
+
+        let net = raw;
+        let haranaHtml = "";
+        if (cuts.length === 0) {
+          haranaHtml = `<span class="muted">Not applicable</span>`;
+        } else if (mode === "steepest") {
+          const top = cuts.reduce((a, b) => b.r > a.r ? b : a);
+          net = raw * (1 - top.r);
+          haranaHtml = `<span class="pill red">${top.name} −${(top.r * 100).toFixed(0)}%</span>`;
+        } else {
+          cuts.forEach(c => {
+            net *= (1 - c.r);
+            haranaHtml += `<span class="pill red">${c.name} −${(c.r * 100).toFixed(0)}%</span>`;
+          });
+        }
+        netSum += net;
+
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${p}</strong></td>
+            <td>${fmtLon(pLon)}</td>
+            <td class="num">${h}</td>
+            <td class="num">${raw.toFixed(2)}</td>
+            <td>${haranaHtml} ${flags.join("")}</td>
+            <td class="num"><strong>${net.toFixed(2)}</strong></td>
+          </tr>`;
+      });
+
+      // Auto Lagna Strength
+      const lagnaLord = SIGN_LORDS[lagnaSign];
+      const llHouse = houses[lagnaLord];
+      const benInLagna = ["Jupiter","Venus","Mercury"].some(p => houses[p] === 1);
+      const malInLagna = ["Sun","Mars","Saturn"].some(p => houses[p] === 1);
+      const llStrong = [1,4,5,7,9,10].includes(llHouse);
+      let lStrengthScore = 0;
+      const lFactors = [];
+      if (llStrong) { lStrengthScore++; lFactors.push("Lagna lord in Kendra/Trikona"); }
+      if (benInLagna) { lStrengthScore++; lFactors.push("Benefic in Lagna"); }
+      if (malInLagna) { lStrengthScore--; lFactors.push("Malefic in Lagna"); }
+
+      const lagnaStrong = lStrengthScore >= 1;
+      const lagnayu = lagnaStrong ? (lagnaSid / 30) : ((lagnaSid % 30) / 30);
+      const finalYears = Math.max(0, netSum + lagnayu);
+
+      document.getElementById("lagnaStrengthText").textContent = lagnaStrong ? "Strong (Full Lagnayu)" : "Moderate/Weak (Degree Portion)";
+      document.getElementById("lagnaFactors").innerHTML = (lFactors.length ? lFactors : ["Neutral placement"]).map(f => `<span class="pill">${f}</span>`).join("");
+      document.getElementById("rawSum").textContent = rawSum.toFixed(2);
+      document.getElementById("lagnayuVal").textContent = lagnayu.toFixed(2);
+      document.getElementById("finalScore").innerHTML = `${finalYears.toFixed(2)} <small>years</small>`;
+      document.getElementById("astroMeta").textContent = `Lagna: ${fmtLon(lagnaSid)} · Lahiri Ayanamsa: ${ayan.toFixed(3)}° · JD: ${jd.toFixed(2)}`;
+
+      let bracket = "Purnayu (Long)";
+      if (finalYears < 32) bracket = "Alpayu (Short)";
+      else if (finalYears < 70) bracket = "Madhyayu (Medium)";
+      document.getElementById("bracketLabel").textContent = `Estimated Bracket: ${bracket}`;
+      document.getElementById("barFill").style.width = `${Math.min(100, (finalYears / 100) * 100)}%`;
+
+      document.getElementById("resultCard").style.display = "block";
+      document.getElementById("tableCard").style.display = "block";
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", calculate);
+    document.getElementById("mode").addEventListener("change", calculate);
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "pindayu_calculator.html";
+      a.click();
+    });
+
+    calculate();
+  </script>
+</body>
+</html>
