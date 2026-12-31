@@ -194,18 +194,18 @@ function getCompoundInfo(num: number): CompoundInfo {
   };
 }
 
-function getRelationStatus(nameNum: number, root: number) {
+function getCompoundEnergyScore(tone: CompoundTone): number {
+  if (tone === "favorable") return 100;
+  if (tone === "balanced") return 65;
+  return 25;
+}
+
+function getRelationStatus(nameNum: number, baseNum: number) {
   const single = reduce(nameNum);
-  const r = relation[root];
+  const r = relation[baseNum];
   if (r.f.includes(single)) return { label: "Friendly", score: 100, type: "good" as const };
   if (r.e.includes(single)) return { label: "Challenging", score: 20, type: "low" as const };
   return { label: "Neutral", score: 60, type: "mid" as const };
-}
-
-function getAlignmentScore(fullNum: number, root: number, destiny: number): number {
-  const rScore = getRelationStatus(fullNum, root).score;
-  const dScore = getRelationStatus(fullNum, destiny).score;
-  return Math.round((rScore + dScore) / 2);
 }
 
 type WordBreakdown = {
@@ -215,224 +215,20 @@ type WordBreakdown = {
   single: number;
 };
 
-type NameSuggestion = {
-  suggestedName: string;
-  fullNum: number;
-  singleNum: number;
-  newScore: number;
-  compound: CompoundInfo;
-  changeNote: string;
-  editPenalty: number;
-};
-
-type WordMutation = {
-  word: string;
-  note: string;
-  penalty: number;
-};
-
-function formatWord(w: string): string {
-  if (!w) return w;
-  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-}
-
-function hasTripleLetter(w: string): boolean {
-  return /(.)\1\1/i.test(w);
-}
-
-function generateSingleWordMutations(rawWord: string): WordMutation[] {
-  const w = rawWord.toLowerCase();
-  const mutations: WordMutation[] = [];
-
-  const pushIfValid = (candidate: string, note: string, penalty: number) => {
-    if (!candidate || candidate === w || hasTripleLetter(candidate)) return;
-    mutations.push({ word: formatWord(candidate), note, penalty });
-  };
-
-  for (let i = 0; i < w.length - 1; i++) {
-    if (w[i] === w[i + 1]) {
-      pushIfValid(
-        w.slice(0, i) + w.slice(i + 1),
-        `Shortened "${w[i]}${w[i]}" to "${w[i]}"`,
-        1
-      );
-    }
-  }
-
-  const naturalDoubles = new Set(["a", "e", "o", "r", "s", "l", "n", "m", "t", "d", "k", "p"]);
-  for (let i = 1; i < w.length; i++) {
-    const ch = w[i];
-    if (naturalDoubles.has(ch) && w[i - 1] !== ch && w[i + 1] !== ch) {
-      const isVowel = "aeo".includes(ch);
-      pushIfValid(
-        w.slice(0, i) + ch + w.slice(i),
-        `Doubled "${ch}" → "${ch}${ch}"`,
-        isVowel ? 1.2 : 1.8
-      );
-    }
-  }
-
-  const swaps: { from: string; to: string; penalty: number }[] = [
-    { from: "i", to: "ee", penalty: 1.4 },
-    { from: "ee", to: "i", penalty: 1.4 },
-    { from: "u", to: "oo", penalty: 1.5 },
-    { from: "oo", to: "u", penalty: 1.5 },
-    { from: "c", to: "k", penalty: 1.6 },
-    { from: "k", to: "c", penalty: 2.0 },
-    { from: "s", to: "z", penalty: 2.2 },
-    { from: "z", to: "s", penalty: 1.8 },
-    { from: "f", to: "ph", penalty: 2.2 },
-    { from: "ph", to: "f", penalty: 2.0 },
-  ];
-
-  for (const { from, to, penalty } of swaps) {
-    let idx = w.indexOf(from);
-    while (idx !== -1) {
-      const skipKC = from === "k" && to === "c" && "eiy".includes(w[idx + 1] || "");
-      if (!skipKC) {
-        pushIfValid(
-          w.slice(0, idx) + to + w.slice(idx + from.length),
-          `Swapped "${from}" → "${to}"`,
-          penalty
-        );
-      }
-      idx = w.indexOf(from, idx + 1);
-    }
-  }
-
-  const last = w[w.length - 1];
-  if ("aiu".includes(last)) {
-    pushIfValid(`${w}h`, `Added soft trailing "h"`, 1.5);
-  }
-  if (!"aeiouh".includes(last)) {
-    pushIfValid(`${w}a`, `Added soft trailing "a"`, 2.2);
-    pushIfValid(`${w}e`, `Added soft trailing "e"`, 2.4);
-  }
-
-  return mutations;
-}
-
-function suggestNameCorrections(
-  fullName: string,
-  root: number,
-  destiny: number,
-  maxResults = 5
-): NameSuggestion[] {
-  const words = fullName.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-
-  const originalNorm = words.map(formatWord).join(" ");
-  const currentNum = getChaldeanSum(originalNorm);
-  const currentScore = getAlignmentScore(currentNum, root, destiny);
-  const currentTone = getCompoundInfo(currentNum).tone;
-
-  const candidateMap = new Map<string, { name: string; note: string; penalty: number }>();
-
-  const addCandidate = (parts: string[], note: string, penalty: number) => {
-    const joined = parts.join(" ");
-    const key = joined.toLowerCase();
-    if (key === originalNorm.toLowerCase()) return;
-    const existing = candidateMap.get(key);
-    if (!existing || penalty < existing.penalty) {
-      candidateMap.set(key, { name: joined, note, penalty });
-    }
-  };
-
-  const firstMutations = generateSingleWordMutations(words[0]);
-  for (const m of firstMutations) {
-    addCandidate(
-      [m.word, ...words.slice(1).map(formatWord)],
-      `First name: ${m.note}`,
-      m.penalty
-    );
-  }
-
-  for (let wIdx = 1; wIdx < words.length; wIdx++) {
-    const mList = generateSingleWordMutations(words[wIdx]);
-    for (const m of mList) {
-      const nextParts = words.map(formatWord);
-      nextParts[wIdx] = m.word;
-      addCandidate(nextParts, `Last name: ${m.note}`, m.penalty + 1.5);
-    }
-  }
-
-  const topFirst = [...firstMutations].sort((a, b) => a.penalty - b.penalty).slice(0, 12);
-  for (const m1 of topFirst) {
-    const secondLevel = generateSingleWordMutations(m1.word);
-    for (const m2 of secondLevel) {
-      addCandidate(
-        [m2.word, ...words.slice(1).map(formatWord)],
-        `First name: ${m1.note}, then ${m2.note}`,
-        m1.penalty + m2.penalty + 0.8
-      );
-    }
-  }
-
-  const scored: NameSuggestion[] = [];
-
-  for (const c of candidateMap.values()) {
-    const fullNum = getChaldeanSum(c.name);
-    const newScore = getAlignmentScore(fullNum, root, destiny);
-    const compound = getCompoundInfo(fullNum);
-    const firstWord = c.name.split(" ")[0];
-    const firstTone = getCompoundInfo(getChaldeanSum(firstWord)).tone;
-
-    const improvesScore = newScore > currentScore;
-    const fixesCautionary =
-      newScore >= currentScore && currentTone !== "favorable" && compound.tone === "favorable";
-
-    if (!improvesScore && !fixesCautionary) continue;
-    if (newScore < 80) continue;
-    if (compound.tone === "cautionary") continue;
-
-    const firstNameBonus =
-      firstTone === "favorable" ? -0.6 : firstTone === "cautionary" ? 1.5 : 0;
-
-    scored.push({
-      suggestedName: c.name,
-      fullNum,
-      singleNum: reduce(fullNum),
-      newScore,
-      compound,
-      changeNote: c.note,
-      editPenalty: c.penalty + firstNameBonus,
-    });
-  }
-
-  scored.sort((a, b) => {
-    if (b.newScore !== a.newScore) return b.newScore - a.newScore;
-    if (a.compound.tone !== b.compound.tone) {
-      return a.compound.tone === "favorable" ? -1 : 1;
-    }
-    return a.editPenalty - b.editPenalty;
-  });
-
-  const finalResults: NameSuggestion[] = [];
-  const seenCompounds = new Map<number, number>();
-
-  for (const item of scored) {
-    const count = seenCompounds.get(item.fullNum) || 0;
-    if (count >= 2 && scored.length > maxResults) continue;
-    finalResults.push(item);
-    seenCompounds.set(item.fullNum, count + 1);
-    if (finalResults.length >= maxResults) break;
-  }
-
-  return finalResults;
-}
-
 type ResultData = {
   cleanName: string;
   fullNum: number;
   singleNum: number;
   compound: CompoundInfo;
+  compoundScore: number;
   root: number;
   destiny: number;
-  rootStatus: { label: string; score: number; type: "good" | "mid" | "low" };
-  destinyStatus: { label: string; score: number; type: "good" | "mid" | "low" };
+  mulankCheck: { label: string; score: number; type: "good" | "mid" | "low" };
+  bhagyankCheck: { label: string; score: number; type: "good" | "mid" | "low" };
+  overallRelationScore: number;
+  overallLabel: string;
   finalScore: number;
   words: WordBreakdown[];
-  suggestions: NameSuggestion[];
 };
 
 export default function NameChecker() {
@@ -441,9 +237,9 @@ export default function NameChecker() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<ResultData | null>(null);
 
-  function runCalculation(targetName: string, targetDob: string) {
-    const trimmed = targetName.trim();
-    if (!trimmed || !targetDob) {
+  function calculateAll() {
+    const trimmed = name.trim();
+    if (!trimmed || !dob) {
       setError("Please enter both your full name and date of birth.");
       return;
     }
@@ -456,14 +252,26 @@ export default function NameChecker() {
 
     setError("");
 
-    const [year, month, day] = targetDob.split("-").map(Number);
+    const [year, month, day] = dob.split("-").map(Number);
     const root = reduce(day);
     const destiny = reduce(day + month + year);
 
-    const rootStatus = getRelationStatus(fullNum, root);
-    const destinyStatus = getRelationStatus(fullNum, destiny);
-    const finalScore = Math.round((rootStatus.score + destinyStatus.score) / 2);
+    const mulankCheck = getRelationStatus(fullNum, root);
+    const bhagyankCheck = getRelationStatus(fullNum, destiny);
+    const overallRelationScore = Math.round((mulankCheck.score + bhagyankCheck.score) / 2);
+
     const compound = getCompoundInfo(fullNum);
+    const compoundScore = getCompoundEnergyScore(compound.tone);
+
+    // Overall Alignment Score combines Mulank + Bhagyank alignment (65%) and compound number energy (35%)
+    const finalScore = Math.round(overallRelationScore * 0.65 + compoundScore * 0.35);
+
+    const overallLabel =
+      overallRelationScore >= 80
+        ? "Strong Dual Alignment"
+        : overallRelationScore >= 60
+        ? "Moderate Alignment"
+        : "Low Dual Alignment";
 
     const words: WordBreakdown[] = trimmed
       .split(/\s+/)
@@ -479,37 +287,31 @@ export default function NameChecker() {
       })
       .filter((w) => w.letters.length > 0);
 
-    const suggestions = suggestNameCorrections(trimmed, root, destiny, 5);
-
     setResult({
       cleanName: trimmed,
       fullNum,
       singleNum: reduce(fullNum),
       compound,
+      compoundScore,
       root,
       destiny,
-      rootStatus,
-      destinyStatus,
+      mulankCheck,
+      bhagyankCheck,
+      overallRelationScore,
+      overallLabel,
       finalScore,
       words,
-      suggestions,
     });
-  }
-
-  function applySuggestion(suggestedName: string) {
-    setName(suggestedName);
-    runCalculation(suggestedName, dob);
-    window.scrollTo({ top: 260, behavior: "smooth" });
   }
 
   function getScoreMeta(score: number) {
     if (score >= 80) {
       return { label: "Highly Aligned", color: "#2d6a4f", bg: "#e9f5ef", border: "#b7dfc9" };
     }
-    if (score >= 50) {
+    if (score >= 55) {
       return { label: "Balanced Energy", color: "#b87d14", bg: "#fdf5e4", border: "#e6d5ad" };
     }
-    return { label: "Needs Alignment", color: "#9b2c2c", bg: "#fdf0f0", border: "#f0caca" };
+    return { label: "Needs Attention", color: "#9b2c2c", bg: "#fdf0f0", border: "#f0caca" };
   }
 
   const scoreMeta = result ? getScoreMeta(result.finalScore) : null;
@@ -520,8 +322,8 @@ export default function NameChecker() {
         <div className="eyebrow">CHALDEAN NUMEROLOGY ANALYSIS</div>
         <h1>Check Your Name Energy</h1>
         <p>
-          Explore your compound name number, letter-by-letter vibration, alignment
-          with Mulank and Bhagyank, and gentle spelling variations.
+          Verify name alignment through Mulank and Bhagyank, check overall
+          harmony, and score your compound number energy.
         </p>
       </section>
 
@@ -560,11 +362,7 @@ export default function NameChecker() {
 
           {error && <p className="error-msg">{error}</p>}
 
-          <button
-            type="button"
-            className="primary-btn"
-            onClick={() => runCalculation(name, dob)}
-          >
+          <button type="button" className="primary-btn" onClick={calculateAll}>
             Reveal My Name Analysis
           </button>
 
@@ -575,11 +373,12 @@ export default function NameChecker() {
 
         {result && scoreMeta && (
           <div className="result-wrapper">
+            {/* Overall Score + Compound Energy */}
             <div className="result-card">
               <div className="alignment-top">
                 <div>
                   <span className="kicker">
-                    OVERALL ALIGNMENT FOR {result.cleanName.toUpperCase()}
+                    ALIGNMENT SCORE FOR {result.cleanName.toUpperCase()}
                   </span>
                   <div className="score-line">
                     <strong>{result.finalScore}%</strong>
@@ -613,6 +412,15 @@ export default function NameChecker() {
                 />
               </div>
 
+              <div className="formula-strip">
+                <span>
+                  Mulank + Bhagyank Avg: <strong>{result.overallRelationScore}%</strong> (65%)
+                </span>
+                <span>
+                  Compound Energy: <strong>{result.compoundScore}%</strong> (35%)
+                </span>
+              </div>
+
               <div className={`meaning-box ${result.compound.tone}`}>
                 <div className="meaning-header">
                   <span className="meaning-title">
@@ -626,33 +434,37 @@ export default function NameChecker() {
               </div>
             </div>
 
+            {/* Step-by-Step Alignment Check: Mulank -> Bhagyank -> Overall */}
             <div className="stats-grid">
               <div className="stat-card">
-                <span className="stat-label">NAME RULER</span>
-                <strong className="stat-value">{result.singleNum}</strong>
-                <span className="stat-sub">{planets[result.singleNum]?.name}</span>
-                <span className="stat-trait">{planets[result.singleNum]?.trait}</span>
-              </div>
-
-              <div className="stat-card">
-                <span className="stat-label">ROOT (MULANK)</span>
+                <span className="stat-label">1. MULANK CHECK</span>
                 <strong className="stat-value">{result.root}</strong>
                 <span className="stat-sub">{planets[result.root]?.name}</span>
-                <span className={`compat-pill ${result.rootStatus.type}`}>
-                  {result.rootStatus.label} ({result.rootStatus.score}%)
+                <span className={`compat-pill ${result.mulankCheck.type}`}>
+                  {result.mulankCheck.label} ({result.mulankCheck.score}%)
                 </span>
               </div>
 
               <div className="stat-card">
-                <span className="stat-label">DESTINY (BHAGYANK)</span>
+                <span className="stat-label">2. BHAGYANK CHECK</span>
                 <strong className="stat-value">{result.destiny}</strong>
                 <span className="stat-sub">{planets[result.destiny]?.name}</span>
-                <span className={`compat-pill ${result.destinyStatus.type}`}>
-                  {result.destinyStatus.label} ({result.destinyStatus.score}%)
+                <span className={`compat-pill ${result.bhagyankCheck.type}`}>
+                  {result.bhagyankCheck.label} ({result.bhagyankCheck.score}%)
+                </span>
+              </div>
+
+              <div className="stat-card">
+                <span className="stat-label">3. OVERALL CHECK</span>
+                <strong className="stat-value">{result.overallRelationScore}%</strong>
+                <span className="stat-sub">{result.overallLabel}</span>
+                <span className="stat-trait">
+                  Name ruler {result.singleNum} ({planets[result.singleNum]?.name})
                 </span>
               </div>
             </div>
 
+            {/* Chaldean Letter Breakdown */}
             <div className="result-card">
               <div className="section-head">
                 <h2>Chaldean Letter Breakdown</h2>
@@ -681,70 +493,14 @@ export default function NameChecker() {
               </div>
             </div>
 
-            {result.suggestions.length > 0 && (
-              <div className="result-card">
-                <div className="section-head">
-                  <h2>Suggested Spelling Variations</h2>
-                  <span>
-                    Mulank {result.root} & Bhagyank {result.destiny}
-                  </span>
-                </div>
-
-                <p className="suggest-intro">
-                  Minimal phonetic adjustments that move your compound total into a
-                  stronger harmonic range. Click any option to test it live.
-                </p>
-
-                <div className="suggest-list">
-                  {result.suggestions.map((s) => (
-                    <div className="suggest-row" key={s.suggestedName}>
-                      <div className="suggest-main">
-                        <div className="suggest-name-line">
-                          <strong>{s.suggestedName}</strong>
-                          <span className="suggest-score">
-                            {result.finalScore}% → {s.newScore}%
-                          </span>
-                          <span className={`tone-tag ${s.compound.tone}`}>
-                            {s.compound.tone}
-                          </span>
-                        </div>
-                        <span className="suggest-note">{s.changeNote}</span>
-                        <p className="suggest-meaning">
-                          <strong>
-                            {s.fullNum} ({s.compound.title}):
-                          </strong>{" "}
-                          {s.compound.meaning}
-                        </p>
-                      </div>
-
-                      <div className="suggest-actions">
-                        <div className="suggest-badge">
-                          <span>Total</span>
-                          <strong>{s.fullNum}</strong>
-                          <small>→ {s.singleNum}</small>
-                        </div>
-                        <button
-                          type="button"
-                          className="test-btn"
-                          onClick={() => applySuggestion(s.suggestedName)}
-                        >
-                          Test
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {result.finalScore < 50 && (
+            {result.finalScore < 55 && (
               <div className="guidance-box">
                 <div>
-                  <strong>Want a deeper review before changing a spelling?</strong>
+                  <strong>Want a deeper review of this alignment?</strong>
                   <p>
-                    Automated suggestions only look at Chaldean totals and birth
-                    numbers. A full consultation also checks planetary dignity,
-                    Dasha timing, and practical identity continuity.
+                    This score reflects Chaldean compound energy alongside Mulank
+                    and Bhagyank compatibility. A full consultation also reviews
+                    planetary dignity and Dasha timing.
                   </p>
                 </div>
                 <a
@@ -761,14 +517,10 @@ export default function NameChecker() {
         )}
 
         <div className="description">
-          <p>
-            Chaldean numerology maps letters 1–8 by sound and vibration rather than
-            alphabetical order. Use the suggested variations above as starting
-            points for reflection rather than rigid prescriptions.
-          </p>
           <p className="disclaimer">
-            This checker shows Chaldean compound meanings and basic Mulank/Bhagyank
-            alignment. It does not replace a complete chart analysis.
+            This checker evaluates Chaldean compound energy and alignment through
+            Mulank, Bhagyank, and overall relation. It does not replace a full
+            chart analysis.
           </p>
         </div>
       </section>
@@ -992,8 +744,18 @@ export default function NameChecker() {
           transition: width 0.45s ease;
         }
 
+        .formula-strip {
+          margin-top: 12px;
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+          font-size: 12px;
+          color: #6b6356;
+        }
+
         .meaning-box {
-          margin-top: 18px;
+          margin-top: 16px;
           padding: 14px 16px;
           background: #fcf9f2;
           border-left: 3px solid #b87d14;
@@ -1088,13 +850,13 @@ export default function NameChecker() {
           font-size: 12px;
           font-weight: 600;
           color: #b87d14;
-          margin-bottom: 6px;
+          margin-bottom: 8px;
         }
 
         .stat-trait {
           font-size: 11px;
           color: #6b6356;
-          margin-bottom: 8px;
+          line-height: 1.4;
         }
 
         .compat-pill {
@@ -1189,119 +951,6 @@ export default function NameChecker() {
           color: #b87d14;
         }
 
-        .suggest-intro {
-          margin: 0 0 14px;
-          font-size: 13px;
-          color: #6b6356;
-          line-height: 1.55;
-        }
-
-        .suggest-list {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-
-        .suggest-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 16px;
-          padding: 15px 16px;
-          background: #fcf9f2;
-          border: 1px solid #e6d5ad;
-          border-radius: 14px;
-        }
-
-        .suggest-name-line {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .suggest-name-line strong {
-          font-family: Georgia, serif;
-          font-size: 18px;
-        }
-
-        .suggest-score {
-          font-size: 11px;
-          font-weight: 700;
-          padding: 3px 9px;
-          border-radius: 999px;
-          background: #e9f5ef;
-          color: #2d6a4f;
-          border: 1px solid #b7dfc9;
-        }
-
-        .suggest-note {
-          display: block;
-          margin-top: 4px;
-          font-size: 11px;
-          font-weight: 600;
-          color: #b87d14;
-        }
-
-        .suggest-meaning {
-          margin: 6px 0 0;
-          font-size: 12.5px;
-          color: #554d40;
-          line-height: 1.45;
-        }
-
-        .suggest-actions {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          flex-shrink: 0;
-        }
-
-        .suggest-badge {
-          min-width: 60px;
-          padding: 7px 9px;
-          text-align: center;
-          background: #fffdf9;
-          border: 1px solid #e6d5ad;
-          border-radius: 12px;
-        }
-
-        .suggest-badge span {
-          display: block;
-          font-size: 9px;
-          font-weight: 700;
-          text-transform: uppercase;
-          color: #8a7f6d;
-        }
-
-        .suggest-badge strong {
-          display: block;
-          font-size: 20px;
-          line-height: 1.15;
-          color: #b87d14;
-        }
-
-        .suggest-badge small {
-          font-size: 10px;
-          color: #756b5d;
-          font-weight: 600;
-        }
-
-        .test-btn {
-          padding: 9px 14px;
-          border: 1px solid #29251f;
-          border-radius: 10px;
-          background: #29251f;
-          color: #fcf9f2;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        .test-btn:hover {
-          background: #3d362c;
-        }
-
         .guidance-box {
           padding: 20px;
           background: #fcf4e1;
@@ -1340,10 +989,7 @@ export default function NameChecker() {
         }
 
         .description {
-          margin-top: 32px;
-          color: #635b4e;
-          font-size: 13px;
-          line-height: 1.7;
+          margin-top: 28px;
         }
 
         .disclaimer {
@@ -1361,10 +1007,8 @@ export default function NameChecker() {
             grid-template-columns: 1fr;
           }
 
-          .alignment-top,
-          .suggest-row {
+          .alignment-top {
             flex-direction: column;
-            align-items: flex-start;
           }
 
           .result-card,
