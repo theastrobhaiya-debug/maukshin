@@ -376,26 +376,22 @@ export default function NameChecker() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
-    // Warm cream background
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, "#fcf9f2");
     bgGrad.addColorStop(1, "#f3ead6");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Outer gold frame
     ctx.strokeStyle = "#d9c28e";
     ctx.lineWidth = 4;
     drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 36);
     ctx.stroke();
 
-    // Inner subtle hairline
     ctx.strokeStyle = "#eadab5";
     ctx.lineWidth = 1.5;
     drawRoundedRect(ctx, 58, 58, W - 116, H - 116, 28);
     ctx.stroke();
 
-    // Top brand header
     ctx.fillStyle = "#b87d14";
     ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
@@ -405,7 +401,6 @@ export default function NameChecker() {
     ctx.font = "600 58px Georgia, 'Times New Roman', serif";
     ctx.fillText("Name Energy Card", W / 2, 206);
 
-    // Name pill card
     ctx.fillStyle = "#fffdf9";
     drawRoundedRect(ctx, 100, 250, W - 200, 140, 24);
     ctx.fill();
@@ -421,7 +416,6 @@ export default function NameChecker() {
     ctx.font = "700 46px Georgia, serif";
     ctx.fillText(data.cleanName, W / 2, 356);
 
-    // Main Score & Compound Box
     ctx.fillStyle = "#fffdf9";
     drawRoundedRect(ctx, 100, 424, W - 200, 290, 28);
     ctx.fill();
@@ -441,7 +435,6 @@ export default function NameChecker() {
     ctx.font = "700 92px Georgia, serif";
     ctx.fillText(`${data.finalScore}%`, 146, 578);
 
-    // Compound badge on right
     ctx.fillStyle = "#fcf4e1";
     drawRoundedRect(ctx, W - 360, 466, 220, 134, 22);
     ctx.fill();
@@ -461,7 +454,6 @@ export default function NameChecker() {
     ctx.font = "600 18px -apple-system, sans-serif";
     ctx.fillText(`Ruler ${data.singleNum} • ${data.compound.tone}`, W - 250, 592);
 
-    // Progress bar
     drawRoundedRect(ctx, 146, 636, W - 292, 18, 9);
     ctx.fillStyle = "#efe7d6";
     ctx.fill();
@@ -480,7 +472,6 @@ export default function NameChecker() {
       690
     );
 
-    // 3 Checks Grid (Mulank, Bhagyank, Overall)
     const boxes = [
       {
         label: "1. MULANK",
@@ -523,7 +514,6 @@ export default function NameChecker() {
       ctx.fillText(b.sub, bx + boxW / 2, 912);
     });
 
-    // Compound Meaning Box
     ctx.fillStyle = "#fffdf9";
     drawRoundedRect(ctx, 100, 974, W - 200, 210, 24);
     ctx.fill();
@@ -544,7 +534,6 @@ export default function NameChecker() {
     ctx.font = "400 25px -apple-system, sans-serif";
     wrapCanvasText(ctx, data.compound.meaning, 140, 1076, W - 270, 36);
 
-    // Footer watermark
     ctx.textAlign = "center";
     ctx.fillStyle = "#756b5d";
     ctx.font = "600 20px -apple-system, sans-serif";
@@ -693,17 +682,23 @@ export default function NameChecker() {
 
             <div className="field">
               <label htmlFor="dobInput">DATE OF BIRTH</label>
-              <input
-                id="dobInput"
-                type="date"
-                value={dob}
-                onChange={(e) => {
-                  setDob(e.target.value);
-                  setError("");
-                  setResult(null);
-                  setShareOpen(false);
-                }}
-              />
+              <div className="dob-card">
+                <input
+                  id="dobInput"
+                  type="date"
+                  value={dob}
+                  max="2099-12-31"
+                  onChange={(e) => {
+                    setDob(e.target.value);
+                    setError("");
+                    setResult(null);
+                    setShareOpen(false);
+                  }}
+                />
+                <span className="dob-hint">
+                  {dob ? "DOB selected" : "DD / MM / YYYY"}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1021,6 +1016,68 @@ export default function NameChecker() {
         .field input:focus {
           border-color: #b87d14;
           box-shadow: 0 0 0 3px rgba(184, 125, 20, 0.12);
+        }
+
+        .dob-card {
+          position: relative;
+          display: flex;
+          align-items: center;
+          height: 50px;
+          padding: 0 14px;
+          background: #fffdf9;
+          border: 1px solid #dfd3bd;
+          border-radius: 12px;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .dob-card:focus-within {
+          border-color: #b87d14;
+          box-shadow: 0 0 0 3px rgba(184, 125, 20, 0.12);
+        }
+
+        .dob-card input[type="date"] {
+          flex: 1;
+          width: 100%;
+          height: 100%;
+          padding: 0 34px 0 0;
+          border: none;
+          border-radius: 0;
+          background: transparent;
+          color: #29251f;
+          font-size: 14px;
+          outline: none;
+          box-shadow: none;
+          color-scheme: light;
+          cursor: pointer;
+        }
+
+        .dob-card input[type="date"]:focus {
+          border-color: transparent;
+          box-shadow: none;
+        }
+
+        .dob-card input[type="date"]::-webkit-calendar-picker-indicator {
+          position: absolute;
+          right: 12px;
+          width: 18px;
+          height: 18px;
+          opacity: 0.65;
+          cursor: pointer;
+        }
+
+        .dob-card input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+          padding: 0;
+        }
+
+        .dob-hint {
+          position: absolute;
+          right: 40px;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.6px;
+          color: #8a7f6d;
+          pointer-events: none;
+          white-space: nowrap;
         }
 
         .error-msg {
@@ -1510,6 +1567,10 @@ export default function NameChecker() {
         }
 
         @media (max-width: 640px) {
+          .dob-hint {
+            display: none;
+          }
+
           .form-grid,
           .stats-grid {
             grid-template-columns: 1fr;
