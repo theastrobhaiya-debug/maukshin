@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const chaldeanMap: Record<string, number> = {
   A: 1,
@@ -217,6 +217,7 @@ type WordBreakdown = {
 
 type ResultData = {
   cleanName: string;
+  dob: string;
   fullNum: number;
   singleNum: number;
   compound: CompoundInfo;
@@ -236,10 +237,11 @@ export default function NameChecker() {
   const [dob, setDob] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<ResultData | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
 
-  function calculateAll() {
-    const trimmed = name.trim();
-    if (!trimmed || !dob) {
+  function computeResult(targetName: string, targetDob: string) {
+    const trimmed = targetName.trim();
+    if (!trimmed || !targetDob) {
       setError("Please enter both your full name and date of birth.");
       return;
     }
@@ -251,8 +253,9 @@ export default function NameChecker() {
     }
 
     setError("");
+    setShareStatus("");
 
-    const [year, month, day] = dob.split("-").map(Number);
+    const [year, month, day] = targetDob.split("-").map(Number);
     const root = reduce(day);
     const destiny = reduce(day + month + year);
 
@@ -262,8 +265,6 @@ export default function NameChecker() {
 
     const compound = getCompoundInfo(fullNum);
     const compoundScore = getCompoundEnergyScore(compound.tone);
-
-    // Overall Alignment Score combines Mulank + Bhagyank alignment (65%) and compound number energy (35%)
     const finalScore = Math.round(overallRelationScore * 0.65 + compoundScore * 0.35);
 
     const overallLabel =
@@ -289,6 +290,7 @@ export default function NameChecker() {
 
     setResult({
       cleanName: trimmed,
+      dob: targetDob,
       fullNum,
       singleNum: reduce(fullNum),
       compound,
@@ -302,6 +304,88 @@ export default function NameChecker() {
       finalScore,
       words,
     });
+  }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qName = params.get("name");
+    const qDob = params.get("dob");
+    if (qName && qDob) {
+      setName(qName);
+      setDob(qDob);
+      computeResult(qName, qDob);
+    }
+  }, []);
+
+  function getShareUrl() {
+    if (typeof window === "undefined") return "https://mauksh.in";
+    const url = new URL(window.location.href);
+    if (result) {
+      url.searchParams.set("name", result.cleanName);
+      url.searchParams.set("dob", result.dob);
+    }
+    return url.toString();
+  }
+
+  function getShareSummary() {
+    if (!result) return "";
+    return [
+      `Chaldean Name Energy — ${result.cleanName}`,
+      `Alignment Score: ${result.finalScore}%`,
+      `Compound: ${result.fullNum} (${result.compound.title}, ${result.compound.tone})`,
+      `Mulank Check (${result.root}): ${result.mulankCheck.label} (${result.mulankCheck.score}%)`,
+      `Bhagyank Check (${result.destiny}): ${result.bhagyankCheck.label} (${result.bhagyankCheck.score}%)`,
+      `Overall Check: ${result.overallRelationScore}% (${result.overallLabel})`,
+      getShareUrl(),
+    ].join("\n");
+  }
+
+  async function handleNativeShare() {
+    if (!result) return;
+    const text = getShareSummary();
+    const url = getShareUrl();
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `Name Energy: ${result.cleanName}`,
+          text,
+          url,
+        });
+        setShareStatus("Shared.");
+        return;
+      } catch {
+        // Fallback to copy if user dismisses share sheet
+      }
+    }
+    await handleCopySummary();
+  }
+
+  async function handleCopySummary() {
+    if (!result || typeof navigator === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(getShareSummary());
+      setShareStatus("Summary & link copied.");
+    } catch {
+      setShareStatus("Unable to copy automatically.");
+    }
+  }
+
+  async function handleCopyLink() {
+    if (!result || typeof navigator === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(getShareUrl());
+      setShareStatus("Shareable link copied.");
+    } catch {
+      setShareStatus("Unable to copy link.");
+    }
+  }
+
+  function handleWhatsAppShare() {
+    if (!result) return;
+    const encoded = encodeURIComponent(getShareSummary());
+    window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer");
   }
 
   function getScoreMeta(score: number) {
@@ -362,7 +446,7 @@ export default function NameChecker() {
 
           {error && <p className="error-msg">{error}</p>}
 
-          <button type="button" className="primary-btn" onClick={calculateAll}>
+          <button type="button" className="primary-btn" onClick={() => computeResult(name, dob)}>
             Reveal My Name Analysis
           </button>
 
@@ -373,7 +457,6 @@ export default function NameChecker() {
 
         {result && scoreMeta && (
           <div className="result-wrapper">
-            {/* Overall Score + Compound Energy */}
             <div className="result-card">
               <div className="alignment-top">
                 <div>
@@ -432,9 +515,24 @@ export default function NameChecker() {
                 </div>
                 <p>{result.compound.meaning}</p>
               </div>
+
+              <div className="share-bar">
+                <button type="button" className="share-btn primary" onClick={handleNativeShare}>
+                  Share Result
+                </button>
+                <button type="button" className="share-btn" onClick={handleWhatsAppShare}>
+                  WhatsApp
+                </button>
+                <button type="button" className="share-btn" onClick={handleCopySummary}>
+                  Copy Summary
+                </button>
+                <button type="button" className="share-btn" onClick={handleCopyLink}>
+                  Copy Link
+                </button>
+                {shareStatus && <span className="share-status">{shareStatus}</span>}
+              </div>
             </div>
 
-            {/* Step-by-Step Alignment Check: Mulank -> Bhagyank -> Overall */}
             <div className="stats-grid">
               <div className="stat-card">
                 <span className="stat-label">1. MULANK CHECK</span>
@@ -464,7 +562,6 @@ export default function NameChecker() {
               </div>
             </div>
 
-            {/* Chaldean Letter Breakdown */}
             <div className="result-card">
               <div className="section-head">
                 <h2>Chaldean Letter Breakdown</h2>
@@ -814,6 +911,49 @@ export default function NameChecker() {
           font-size: 13.5px;
           color: #3d362c;
           line-height: 1.55;
+        }
+
+        .share-bar {
+          margin-top: 16px;
+          padding-top: 14px;
+          border-top: 1px solid #efe7d6;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .share-btn {
+          padding: 8px 13px;
+          border-radius: 10px;
+          border: 1px solid #dfd3bd;
+          background: #fcf9f2;
+          color: #29251f;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .share-btn:hover {
+          border-color: #b87d14;
+          background: #fdf5e4;
+        }
+
+        .share-btn.primary {
+          background: #29251f;
+          border-color: #29251f;
+          color: #fcf9f2;
+        }
+
+        .share-btn.primary:hover {
+          background: #3d362c;
+        }
+
+        .share-status {
+          font-size: 12px;
+          font-weight: 600;
+          color: #2d6a4f;
+          margin-left: 4px;
         }
 
         .stats-grid {
