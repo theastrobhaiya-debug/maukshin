@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const chaldeanMap: Record<string, number> = {
   A: 1,
@@ -208,6 +208,48 @@ function getRelationStatus(nameNum: number, baseNum: number) {
   return { label: "Neutral", score: 60, type: "mid" as const };
 }
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number
+) {
+  const words = text.split(" ");
+  let line = "";
+  let currY = y;
+
+  for (let i = 0; i < words.length; i++) {
+    const testLine = line + words[i] + " ";
+    if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+      ctx.fillText(line.trim(), x, currY);
+      line = words[i] + " ";
+      currY += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line.trim(), x, currY);
+}
+
 type WordBreakdown = {
   word: string;
   letters: { char: string; value: number }[];
@@ -237,7 +279,11 @@ export default function NameChecker() {
   const [dob, setDob] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<ResultData | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [cardPreviewUrl, setCardPreviewUrl] = useState("");
   const [shareStatus, setShareStatus] = useState("");
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   function computeResult(targetName: string, targetDob: string) {
     const trimmed = targetName.trim();
@@ -318,6 +364,250 @@ export default function NameChecker() {
     }
   }, []);
 
+  function renderMaukshCard(data: ResultData): string | null {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+
+    const W = 1080;
+    const H = 1350;
+    canvas.width = W;
+    canvas.height = H;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Warm cream background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#fcf9f2");
+    bgGrad.addColorStop(1, "#f3ead6");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer gold frame
+    ctx.strokeStyle = "#d9c28e";
+    ctx.lineWidth = 4;
+    drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 36);
+    ctx.stroke();
+
+    // Inner subtle hairline
+    ctx.strokeStyle = "#eadab5";
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, 58, 58, W - 116, H - 116, 28);
+    ctx.stroke();
+
+    // Top brand header
+    ctx.fillStyle = "#b87d14";
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("MAUKSH  •  CHALDEAN NUMEROLOGY", W / 2, 132);
+
+    ctx.fillStyle = "#29251f";
+    ctx.font = "600 58px Georgia, 'Times New Roman', serif";
+    ctx.fillText("Name Energy Card", W / 2, 206);
+
+    // Name pill card
+    ctx.fillStyle = "#fffdf9";
+    drawRoundedRect(ctx, 100, 250, W - 200, 140, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#e6d5ad";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#8a7f6d";
+    ctx.font = "700 18px -apple-system, sans-serif";
+    ctx.fillText("ANALYZED NAME", W / 2, 298);
+
+    ctx.fillStyle = "#29251f";
+    ctx.font = "700 46px Georgia, serif";
+    ctx.fillText(data.cleanName, W / 2, 356);
+
+    // Main Score & Compound Box
+    ctx.fillStyle = "#fffdf9";
+    drawRoundedRect(ctx, 100, 424, W - 200, 290, 28);
+    ctx.fill();
+    ctx.strokeStyle = "#e6d5ad";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const toneColor =
+      data.finalScore >= 80 ? "#2d6a4f" : data.finalScore >= 55 ? "#b87d14" : "#9b2c2c";
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8a7f6d";
+    ctx.font = "700 18px -apple-system, sans-serif";
+    ctx.fillText("ALIGNMENT SCORE", 146, 482);
+
+    ctx.fillStyle = "#29251f";
+    ctx.font = "700 92px Georgia, serif";
+    ctx.fillText(`${data.finalScore}%`, 146, 578);
+
+    // Compound badge on right
+    ctx.fillStyle = "#fcf4e1";
+    drawRoundedRect(ctx, W - 360, 466, 220, 134, 22);
+    ctx.fill();
+    ctx.strokeStyle = "#e6d5ad";
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8a7038";
+    ctx.font = "700 16px -apple-system, sans-serif";
+    ctx.fillText("COMPOUND", W - 250, 506);
+
+    ctx.fillStyle = "#b87d14";
+    ctx.font = "700 56px Georgia, serif";
+    ctx.fillText(`${data.fullNum}`, W - 250, 566);
+
+    ctx.fillStyle = "#6b6356";
+    ctx.font = "600 18px -apple-system, sans-serif";
+    ctx.fillText(`Ruler ${data.singleNum} • ${data.compound.tone}`, W - 250, 592);
+
+    // Progress bar
+    drawRoundedRect(ctx, 146, 636, W - 292, 18, 9);
+    ctx.fillStyle = "#efe7d6";
+    ctx.fill();
+
+    const fillWidth = Math.max(24, ((W - 292) * data.finalScore) / 100);
+    drawRoundedRect(ctx, 146, 636, fillWidth, 18, 9);
+    ctx.fillStyle = toneColor;
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#554d40";
+    ctx.font = "600 21px -apple-system, sans-serif";
+    ctx.fillText(
+      `Mulank + Bhagyank Avg: ${data.overallRelationScore}%   |   Compound Energy: ${data.compoundScore}%`,
+      146,
+      690
+    );
+
+    // 3 Checks Grid (Mulank, Bhagyank, Overall)
+    const boxes = [
+      {
+        label: "1. MULANK",
+        value: `${data.root}`,
+        sub: `${data.mulankCheck.label} (${data.mulankCheck.score}%)`,
+      },
+      {
+        label: "2. BHAGYANK",
+        value: `${data.destiny}`,
+        sub: `${data.bhagyankCheck.label} (${data.bhagyankCheck.score}%)`,
+      },
+      {
+        label: "3. OVERALL",
+        value: `${data.overallRelationScore}%`,
+        sub: data.overallLabel,
+      },
+    ];
+
+    const boxW = (W - 240) / 3;
+    boxes.forEach((b, i) => {
+      const bx = 100 + i * (boxW + 20);
+      ctx.fillStyle = "#fffdf9";
+      drawRoundedRect(ctx, bx, 744, boxW, 200, 22);
+      ctx.fill();
+      ctx.strokeStyle = "#e6d5ad";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8a7f6d";
+      ctx.font = "700 16px -apple-system, sans-serif";
+      ctx.fillText(b.label, bx + boxW / 2, 792);
+
+      ctx.fillStyle = "#29251f";
+      ctx.font = "700 54px Georgia, serif";
+      ctx.fillText(b.value, bx + boxW / 2, 862);
+
+      ctx.fillStyle = "#b87d14";
+      ctx.font = "600 18px -apple-system, sans-serif";
+      ctx.fillText(b.sub, bx + boxW / 2, 912);
+    });
+
+    // Compound Meaning Box
+    ctx.fillStyle = "#fffdf9";
+    drawRoundedRect(ctx, 100, 974, W - 200, 210, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#e6d5ad";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#b87d14";
+    drawRoundedRect(ctx, 100, 974, 10, 210, 4);
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#29251f";
+    ctx.font = "700 24px Georgia, serif";
+    ctx.fillText(`Compound ${data.fullNum} — ${data.compound.title}`, 140, 1028);
+
+    ctx.fillStyle = "#4d4539";
+    ctx.font = "400 25px -apple-system, sans-serif";
+    wrapCanvasText(ctx, data.compound.meaning, 140, 1076, W - 270, 36);
+
+    // Footer watermark
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#756b5d";
+    ctx.font = "600 20px -apple-system, sans-serif";
+    ctx.fillText("mauksh.in  •  theastrobhaiya.com", W / 2, 1254);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  function openShareCard() {
+    if (!result) return;
+    const url = renderMaukshCard(result);
+    if (url) setCardPreviewUrl(url);
+    setShareStatus("");
+    setShareOpen(true);
+  }
+
+  async function downloadCard() {
+    if (!result) return;
+    const url = cardPreviewUrl || renderMaukshCard(result);
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mauksh-name-energy-${result.cleanName.toLowerCase().replace(/\s+/g, "-")}.png`;
+    a.click();
+    setShareStatus("Mauksh card downloaded.");
+  }
+
+  async function shareCardImage() {
+    if (!result || typeof navigator === "undefined") return;
+    const canvas = canvasRef.current;
+    if (!canvas || !canvas.toBlob) {
+      await downloadCard();
+      return;
+    }
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) {
+        await downloadCard();
+        return;
+      }
+      const file = new File(
+        [blob],
+        `mauksh-name-energy-${result.cleanName.toLowerCase().replace(/\s+/g, "-")}.png`,
+        { type: "image/png" }
+      );
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `Mauksh Name Energy — ${result.cleanName}`,
+            text: `${result.cleanName} scored ${result.finalScore}% alignment (Compound ${result.fullNum}).`,
+            files: [file],
+          });
+          setShareStatus("Card shared.");
+          return;
+        } catch {
+          // Fallback to download
+        }
+      }
+      await downloadCard();
+    }, "image/png");
+  }
+
   function getShareUrl() {
     if (typeof window === "undefined") return "https://mauksh.in";
     const url = new URL(window.location.href);
@@ -331,58 +621,27 @@ export default function NameChecker() {
   function getShareSummary() {
     if (!result) return "";
     return [
-      `Chaldean Name Energy — ${result.cleanName}`,
+      `Mauksh Chaldean Name Energy — ${result.cleanName}`,
       `Alignment Score: ${result.finalScore}%`,
-      `Compound: ${result.fullNum} (${result.compound.title}, ${result.compound.tone})`,
-      `Mulank Check (${result.root}): ${result.mulankCheck.label} (${result.mulankCheck.score}%)`,
-      `Bhagyank Check (${result.destiny}): ${result.bhagyankCheck.label} (${result.bhagyankCheck.score}%)`,
+      `Compound: ${result.fullNum} (${result.compound.title})`,
+      `Mulank (${result.root}): ${result.mulankCheck.label} (${result.mulankCheck.score}%)`,
+      `Bhagyank (${result.destiny}): ${result.bhagyankCheck.label} (${result.bhagyankCheck.score}%)`,
       `Overall Check: ${result.overallRelationScore}% (${result.overallLabel})`,
       getShareUrl(),
     ].join("\n");
   }
 
-  async function handleNativeShare() {
-    if (!result) return;
-    const text = getShareSummary();
-    const url = getShareUrl();
-
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `Name Energy: ${result.cleanName}`,
-          text,
-          url,
-        });
-        setShareStatus("Shared.");
-        return;
-      } catch {
-        // Fallback to copy if user dismisses share sheet
-      }
-    }
-    await handleCopySummary();
-  }
-
-  async function handleCopySummary() {
-    if (!result || typeof navigator === "undefined") return;
+  async function copyText(text: string, label: string) {
+    if (typeof navigator === "undefined") return;
     try {
-      await navigator.clipboard.writeText(getShareSummary());
-      setShareStatus("Summary & link copied.");
+      await navigator.clipboard.writeText(text);
+      setShareStatus(label);
     } catch {
-      setShareStatus("Unable to copy automatically.");
+      setShareStatus("Copy failed.");
     }
   }
 
-  async function handleCopyLink() {
-    if (!result || typeof navigator === "undefined") return;
-    try {
-      await navigator.clipboard.writeText(getShareUrl());
-      setShareStatus("Shareable link copied.");
-    } catch {
-      setShareStatus("Unable to copy link.");
-    }
-  }
-
-  function handleWhatsAppShare() {
+  function shareWhatsApp() {
     if (!result) return;
     const encoded = encodeURIComponent(getShareSummary());
     window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer");
@@ -402,6 +661,8 @@ export default function NameChecker() {
 
   return (
     <main className="page">
+      <canvas ref={canvasRef} className="hidden-canvas" />
+
       <section className="hero">
         <div className="eyebrow">CHALDEAN NUMEROLOGY ANALYSIS</div>
         <h1>Check Your Name Energy</h1>
@@ -425,6 +686,7 @@ export default function NameChecker() {
                   setName(e.target.value);
                   setError("");
                   setResult(null);
+                  setShareOpen(false);
                 }}
               />
             </div>
@@ -439,6 +701,7 @@ export default function NameChecker() {
                   setDob(e.target.value);
                   setError("");
                   setResult(null);
+                  setShareOpen(false);
                 }}
               />
             </div>
@@ -478,10 +741,15 @@ export default function NameChecker() {
                   </div>
                 </div>
 
-                <div className="compound-badge">
-                  <span>Compound</span>
-                  <strong>{result.fullNum}</strong>
-                  <small>→ {result.singleNum}</small>
+                <div className="top-right-actions">
+                  <div className="compound-badge">
+                    <span>Compound</span>
+                    <strong>{result.fullNum}</strong>
+                    <small>→ {result.singleNum}</small>
+                  </div>
+                  <button type="button" className="card-share-trigger" onClick={openShareCard}>
+                    Share Card
+                  </button>
                 </div>
               </div>
 
@@ -515,23 +783,63 @@ export default function NameChecker() {
                 </div>
                 <p>{result.compound.meaning}</p>
               </div>
-
-              <div className="share-bar">
-                <button type="button" className="share-btn primary" onClick={handleNativeShare}>
-                  Share Result
-                </button>
-                <button type="button" className="share-btn" onClick={handleWhatsAppShare}>
-                  WhatsApp
-                </button>
-                <button type="button" className="share-btn" onClick={handleCopySummary}>
-                  Copy Summary
-                </button>
-                <button type="button" className="share-btn" onClick={handleCopyLink}>
-                  Copy Link
-                </button>
-                {shareStatus && <span className="share-status">{shareStatus}</span>}
-              </div>
             </div>
+
+            {shareOpen && (
+              <div className="share-modal-card">
+                <div className="share-modal-head">
+                  <div>
+                    <span className="kicker">MAUKSH SHAREABLE IMAGE CARD</span>
+                    <h2>Preview & Share</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="close-btn"
+                    onClick={() => setShareOpen(false)}
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="share-layout">
+                  {cardPreviewUrl && (
+                    <img
+                      src={cardPreviewUrl}
+                      alt={`Mauksh Name Energy Card for ${result.cleanName}`}
+                      className="preview-img"
+                    />
+                  )}
+
+                  <div className="share-actions-col">
+                    <button type="button" className="primary-btn" onClick={shareCardImage}>
+                      Share Image Card
+                    </button>
+                    <button type="button" className="outline-btn" onClick={downloadCard}>
+                      Download PNG (1080×1350)
+                    </button>
+                    <button type="button" className="outline-btn" onClick={shareWhatsApp}>
+                      Share on WhatsApp
+                    </button>
+                    <button
+                      type="button"
+                      className="outline-btn"
+                      onClick={() => copyText(getShareSummary(), "Summary copied.")}
+                    >
+                      Copy Text Summary
+                    </button>
+                    <button
+                      type="button"
+                      className="outline-btn"
+                      onClick={() => copyText(getShareUrl(), "Shareable link copied.")}
+                    >
+                      Copy Link
+                    </button>
+
+                    {shareStatus && <p className="share-feedback">{shareStatus}</p>}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="stats-grid">
               <div className="stat-card">
@@ -623,6 +931,10 @@ export default function NameChecker() {
       </section>
 
       <style jsx>{`
+        .hidden-canvas {
+          display: none;
+        }
+
         .page {
           min-height: 100vh;
           background: #fcf9f2;
@@ -723,7 +1035,7 @@ export default function NameChecker() {
 
         .primary-btn {
           width: 100%;
-          height: 50px;
+          height: 48px;
           border: none;
           border-radius: 12px;
           background: #29251f;
@@ -751,7 +1063,8 @@ export default function NameChecker() {
           gap: 18px;
         }
 
-        .result-card {
+        .result-card,
+        .share-modal-card {
           padding: 24px;
           background: #fffdf9;
           border: 1px solid #e6d5ad;
@@ -796,6 +1109,12 @@ export default function NameChecker() {
           font-weight: 600;
         }
 
+        .top-right-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
         .compound-badge {
           min-width: 84px;
           padding: 10px 14px;
@@ -824,6 +1143,23 @@ export default function NameChecker() {
           font-size: 11px;
           color: #756b5d;
           font-weight: 600;
+        }
+
+        .card-share-trigger {
+          padding: 12px 16px;
+          border-radius: 12px;
+          border: 1px solid #e6d5ad;
+          background: #fcf4e1;
+          color: #29251f;
+          font-size: 13px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .card-share-trigger:hover {
+          background: #f6e8c6;
+          border-color: #b87d14;
         }
 
         .meter-track {
@@ -913,19 +1249,22 @@ export default function NameChecker() {
           line-height: 1.55;
         }
 
-        .share-bar {
-          margin-top: 16px;
-          padding-top: 14px;
-          border-top: 1px solid #efe7d6;
+        .share-modal-head {
           display: flex;
+          justify-content: space-between;
           align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
+          margin-bottom: 16px;
         }
 
-        .share-btn {
-          padding: 8px 13px;
-          border-radius: 10px;
+        .share-modal-head h2 {
+          margin: 0;
+          font-family: Georgia, serif;
+          font-size: 20px;
+        }
+
+        .close-btn {
+          padding: 7px 12px;
+          border-radius: 9px;
           border: 1px solid #dfd3bd;
           background: #fcf9f2;
           color: #29251f;
@@ -934,26 +1273,49 @@ export default function NameChecker() {
           cursor: pointer;
         }
 
-        .share-btn:hover {
+        .share-layout {
+          display: grid;
+          grid-template-columns: 1.15fr 0.85fr;
+          gap: 20px;
+          align-items: start;
+        }
+
+        .preview-img {
+          width: 100%;
+          border-radius: 14px;
+          border: 1px solid #e6d5ad;
+          display: block;
+        }
+
+        .share-actions-col {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+
+        .outline-btn {
+          width: 100%;
+          height: 44px;
+          border-radius: 12px;
+          border: 1px solid #dfd3bd;
+          background: #fcf9f2;
+          color: #29251f;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .outline-btn:hover {
           border-color: #b87d14;
           background: #fdf5e4;
         }
 
-        .share-btn.primary {
-          background: #29251f;
-          border-color: #29251f;
-          color: #fcf9f2;
-        }
-
-        .share-btn.primary:hover {
-          background: #3d362c;
-        }
-
-        .share-status {
+        .share-feedback {
+          margin: 4px 0 0;
           font-size: 12px;
           font-weight: 600;
           color: #2d6a4f;
-          margin-left: 4px;
+          text-align: center;
         }
 
         .stats-grid {
@@ -1141,18 +1503,27 @@ export default function NameChecker() {
           font-size: 12px;
         }
 
+        @media (max-width: 720px) {
+          .share-layout {
+            grid-template-columns: 1fr;
+          }
+        }
+
         @media (max-width: 640px) {
           .form-grid,
           .stats-grid {
             grid-template-columns: 1fr;
           }
 
-          .alignment-top {
+          .alignment-top,
+          .top-right-actions {
             flex-direction: column;
+            align-items: flex-start;
           }
 
           .result-card,
-          .checker-card {
+          .checker-card,
+          .share-modal-card {
             padding: 18px;
           }
         }
